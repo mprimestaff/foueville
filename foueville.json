@@ -1,0 +1,57 @@
+{
+  "version": "2.0",
+  "serveur": {
+    "nom": "Foueville",
+    "adresse": "",
+    "port": 7777
+  },
+  "jeu": "2026.10.3.1",
+  "mods": [
+    {
+      "nom": "Foueville",
+      "titre": "Foueville",
+      "texte": "Village, factions, guerres, carte et menus.",
+      "requis": true,
+      "version": "2.0",
+      "url": "https://raw.githubusercontent.com/mprimestaff/foueville/main/mods/Foueville.tmod",
+      "sha256": "de8e6790d50663fa00ee1f4525158dbacac343039dcbd58122ccf13b06c2ef4e"
+    },
+    {
+      "nom": "TerraVoxel",
+      "titre": "3D Terraria",
+      "texte": "Le mod qui met le jeu en 3D. À ajouter toi-même.",
+      "requis": true,
+      "joueur": true,
+      "atelier": "3856027527",
+      "version": "0.1.149"
+    },
+    {
+      "nom": "TerraVoxelLoD",
+      "titre": "Vue lointaine",
+      "texte": "Affiche le paysage plus loin.",
+      "joueur": true,
+      "atelier": "3865455167"
+    },
+    {
+      "nom": "Terraria3DHDReshade",
+      "titre": "HD Reshade",
+      "texte": "Lumières et textures plus belles. Demande un bon PC.",
+      "joueur": true,
+      "atelier": "3864922267"
+    }
+  ],
+  "nouvelles": [
+    {
+      "titre": "Menu admin",
+      "texte": "F4 ouvre le menu des admins : joueurs, heure, boss et objets. Le fusil à portails est sculpté et bien tenu."
+    },
+    {
+      "titre": "Portails transparents",
+      "texte": "On voit à travers le fusil à portails. Les yoyos sont en 3D et les grottes ont des parois lisses."
+    },
+    {
+      "titre": "Créatures resculptées",
+      "texte": "Monstres, boss, habitants, montures et familiers ont de vrais modèles 3D animés. Et le jeu tourne plus vite."
+    }
+  ]
+}

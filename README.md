@@ -1,0 +1,34 @@
+# Foueville
+
+Un SMP dans Terraria en 3D : village commun, factions, guerres annoncées, boss en event.
+
+## Jouer
+
+1. Installe Terraria et tModLoader sur Steam.
+2. Télécharge `Foueville.exe` dans [Releases](https://github.com/mprimestaff/foueville/releases/latest) et ouvre-le.
+3. Ajoute le mod 3D Terraria dans l'onglet Mods. Il n'est pas fourni ici.
+
+## Mettre à jour le serveur ou les mods
+
+Le launcher lit `foueville.json` à chaque ouverture.
+
+- **Adresse du serveur** : `serveur.adresse` et `serveur.port`.
+- **Nouvelle version du mod** : change `version`, `url` (en https) et `sha256` du mod, puis `version` tout en haut.
+
+Le launcher refuse un fichier dont l'empreinte `sha256` ne correspond pas.
+
+## Commandes
+
+| Commande | Effet |
+|---|---|
+| `/spawn` `/home` `/sethome` `/back` | se déplacer |
+| `/tpa` `/tpahere` | rejoindre un joueur ou le faire venir |
+| `/f` ou touche G | factions |
+| `/f claim` `/f guerre <nom>` `/f assaut` | territoire et guerre |
+| `/f delai <minutes> <durée>` | réglage des guerres (admin) |
+| `/foue event` `/foue fin` | ouvrir et fermer un event de boss (admin) |
+| F4 ou `/admin` | menu admin |
+| `/annonce <texte>` | message à tout le monde (admin) |
+| `admin <joueur>` | dans la console du serveur |
+
+Projet non commercial. Crédits dans `sources/mod/CREDITS.txt`.

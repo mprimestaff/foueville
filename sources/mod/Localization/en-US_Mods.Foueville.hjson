@@ -1,0 +1,70 @@
+Keybinds: {
+	MenuAdmin.DisplayName: Admin menu
+	MenuFactions.DisplayName: Factions menu
+	CarteFoueville.DisplayName: Relief map
+	EcranF3.DisplayName: F3 screen
+	OuvrirChat.DisplayName: Open chat
+	AccepterTpa.DisplayName: Accept tpa
+	RefuserTpa.DisplayName: Deny tpa
+}
+
+Configs: {
+	Reglages: {
+		DisplayName: Foueville
+
+		BarreMinecraft: {
+			Label: Minecraft-style hotbar
+			Tooltip: Bottom centre, with hearts and mana
+		}
+
+		ObjetsEn3D: {
+			Label: All items in 3D
+			Tooltip: Applied at next launch
+		}
+
+		TexturesOutils: {
+			Label: Tool textures from the pack
+			Tooltip: Off: original Terraria sprites
+		}
+
+		ObjetsNets: {
+			Label: Clean items
+			Tooltip: Removes the grain HD Reshade adds on items
+		}
+
+		IconesEn3D: {
+			Label: Cube block icons
+			Tooltip: Like in Minecraft
+		}
+
+		Grain: {
+			Label: Texture grain (%)
+			Tooltip: Low: clean Terraria art. 100: full HD Reshade grain.
+		}
+
+		AccueilFoueville: {
+			Label: Foueville home screen
+			Tooltip: Replaces Terraria menus when entering the game.
+		}
+
+		Animations: {
+			Label: Hand animations
+			Tooltip: Bow draw, gun recoil, spells, idle motion
+		}
+
+		Sculptures: {
+			Label: Sculpted creatures
+			Tooltip: Mounts, pets and mobs as real jointed models
+		}
+
+		ObjetEnMain: {
+			Label: Held item always visible
+			Tooltip: In F5 view and on other players
+		}
+
+		InventaireMinecraft: {
+			Label: Minecraft-style inventory
+			Tooltip: Centred, with the recipe book
+		}
+	}
+}

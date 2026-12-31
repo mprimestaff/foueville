@@ -1,0 +1,2 @@
+# fichier = sorte cible [style largeur]
+etabli.bbmodel = meuble WorkBenches 0 32
