@@ -14,6 +14,7 @@ Le launcher lit `foueville.json` à chaque ouverture.
 
 - **Adresse du serveur** : `serveur.adresse` et `serveur.port`.
 - **Nouvelle version du mod** : change `version`, `url` (en https) et `sha256` du mod, puis `version` tout en haut.
+- **Nouveau launcher** : remplace `Foueville.exe` et change `launcher.version` et `launcher.sha256`. Chez les joueurs, il se remplace et redémarre tout seul.
 
 Le launcher refuse un fichier dont l'empreinte `sha256` ne correspond pas.
 

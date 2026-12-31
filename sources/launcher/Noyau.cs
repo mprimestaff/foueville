@@ -22,12 +22,13 @@ namespace FouevilleLauncher
 		public bool requis { get; set; } public bool joueur { get; set; }
 		public string atelier { get; set; } = ""; public string version { get; set; } = ""; public string url { get; set; } = ""; public string sha256 { get; set; } = "";
 	}
+	public class MajInfo { public string version { get; set; } = ""; public string url { get; set; } = ""; public string sha256 { get; set; } = ""; }
 	public class Liste
 	{
 		public string version { get; set; } = ""; public string jeu { get; set; } = "";
-		public Serveur serveur { get; set; } = new(); public List<ModInfo> mods { get; set; } = new(); public List<Nouvelle> nouvelles { get; set; } = new();
+		public MajInfo launcher { get; set; } = new(); public Serveur serveur { get; set; } = new(); public List<ModInfo> mods { get; set; } = new(); public List<Nouvelle> nouvelles { get; set; } = new();
 	}
-	public class Options { public string depot { get; set; } = ""; public string tmodloader { get; set; } = ""; public string pseudo { get; set; } = ""; public List<string> coupes { get; set; } = new(); }
+	public class Options { public string derniereMaj { get; set; } = ""; public bool intro { get; set; } = true; public bool sonIntro { get; set; } = true; public string depot { get; set; } = ""; public string tmodloader { get; set; } = ""; public string pseudo { get; set; } = ""; public List<string> coupes { get; set; } = new(); }
 
 	// Tout ce que fait le launcher, sans l'affichage : il range Foueville dans son propre dossier et ne touche pas au Terraria normal.
 	public class Noyau
@@ -180,7 +181,10 @@ namespace FouevilleLauncher
 				else if (Uri.TryCreate(m.url, UriKind.Absolute, out Uri u) && u.Scheme == "https")
 				{
 					dire($"Téléchargement de {m.titre} {m.version}...");
-					d = await Web.GetByteArrayAsync(u);
+					string quoi = $"Téléchargement de {m.titre} {m.version}";
+					using var mem = new MemoryStream();
+					await Telecharger(u, mem, p => dire($"{quoi} : {p} %"));
+					d = mem.ToArray();
 				}
 				if (d == null) throw new InvalidDataException($"{m.titre} {m.version} n'est pas disponible.");
 				if (Empreinte(d) != m.sha256.ToLowerInvariant()) throw new InvalidDataException($"{m.titre} : le fichier reçu n'est pas le bon. Rien n'a été installé.");
@@ -191,6 +195,79 @@ namespace FouevilleLauncher
 			}
 			var actifs = Liste.mods.Where(m => Actif(m) && OuEst(m) != null).Select(m => m.nom).ToList();
 			File.WriteAllText(Path.Combine(Mods, "enabled.json"), JsonSerializer.Serialize(actifs));
+		}
+
+		// Le délai porte sur chaque morceau, pas sur le total : une connexion lente finit quand même.
+		private static readonly HttpClient Lourd = new() { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
+		public static async Task Telecharger(Uri u, Stream vers, Action<int> part)
+		{
+			using var stop = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(30));
+			try
+			{
+				using HttpResponseMessage r = await Lourd.GetAsync(u, HttpCompletionOption.ResponseHeadersRead, stop.Token);
+				r.EnsureSuccessStatusCode();
+				long total = r.Content.Headers.ContentLength ?? 0, fait = 0;
+				await using Stream s = await r.Content.ReadAsStreamAsync(stop.Token);
+				var b = new byte[1 << 16];
+				int n, vu = -1;
+				while ((n = await s.ReadAsync(b, stop.Token)) > 0)
+				{
+					await vers.WriteAsync(b.AsMemory(0, n), stop.Token);
+					stop.CancelAfter(TimeSpan.FromSeconds(30));
+					fait += n;
+					int p = total > 0 ? (int)(fait * 100 / total) : 0;
+					if (p != vu) part(vu = p);
+				}
+			}
+			catch (OperationCanceledException) { throw new IOException("La connexion est trop lente ou coupée. Réessaie."); }
+		}
+
+		// ---- Le launcher se met à jour lui-même ----
+
+		public static string VersionLauncher => Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
+		public bool LauncherAJour => Liste.launcher.version == "" || Comparer(VersionLauncher, Liste.launcher.version) >= 0
+			// Garde-fou : la même mise à jour n'est jamais installée deux fois de suite.
+			|| Options.derniereMaj == Liste.launcher.sha256.ToLowerInvariant();
+
+		// Télécharge le nouveau launcher à côté de l'ancien, vérifie son empreinte, puis échange les deux.
+		// Windows laisse renommer un programme ouvert : la nouvelle version sert dès le prochain lancement.
+		public async Task<bool> MajLauncher(string exe, Action<int> part)
+		{
+			if (LauncherAJour || string.IsNullOrEmpty(exe) || !File.Exists(exe)) return false;
+			if (!Uri.TryCreate(Liste.launcher.url, UriKind.Absolute, out Uri u) || u.Scheme != "https") return false;
+			string sha = Liste.launcher.sha256.ToLowerInvariant(), neuf = exe + ".nouveau";
+			try
+			{
+				await using (var f = File.Create(neuf)) await Telecharger(u, f, part);
+				return Echanger(exe, neuf, sha);
+			}
+			finally { try { File.Delete(neuf); } catch (Exception) { } }
+		}
+
+		public bool Echanger(string exe, string neuf, string sha)
+		{
+			using (var f = File.OpenRead(neuf))
+			{
+				if (Convert.ToHexString(SHA256.HashData(f)).ToLowerInvariant() != sha) throw new InvalidDataException("Le launcher reçu n'est pas le bon. Rien n'a été changé.");
+				f.Position = 0;
+				if (f.ReadByte() != 'M' || f.ReadByte() != 'Z') throw new InvalidDataException("Le launcher reçu n'est pas un programme. Rien n'a été changé.");
+			}
+			string vieux = exe + ".ancien";
+			File.Move(exe, vieux, true);
+			try { File.Move(neuf, exe); }
+			catch (Exception) { File.Move(vieux, exe, true); throw; }
+			Options.derniereMaj = sha;
+			Garder();
+			return true;
+		}
+
+		public static async Task Balayer(string exe)
+		{
+			for (int i = 0; i < 10 && File.Exists(exe + ".ancien"); i++)
+			{
+				try { File.Delete(exe + ".ancien"); } catch (Exception) { }
+				await Task.Delay(1000);
+			}
 		}
 
 		public static string Empreinte(byte[] d) => Convert.ToHexString(SHA256.HashData(d)).ToLowerInvariant();

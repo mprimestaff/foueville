@@ -11,7 +11,13 @@ namespace FouevilleLauncher
 		public override void Initialize()
 		{
 			RequestedThemeVariant = ThemeVariant.Dark;
-			Styles.Add(new FluentTheme());
+			var bleu = Avalonia.Media.Color.Parse("#37D5FC");
+			var theme = new FluentTheme();
+			theme.Palettes[ThemeVariant.Dark] = new ColorPaletteResources { Accent = bleu, RegionColor = Avalonia.Media.Color.Parse("#0B0E17") };
+			Styles.Add(theme);
+			// La coche et le rond restent lisibles sur le cyan.
+			var nuit = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#0B0E17"));
+			foreach (string c in new[] { "CheckBoxCheckGlyphForegroundChecked", "CheckBoxCheckGlyphForegroundCheckedPointerOver", "ToggleSwitchKnobFillOn", "ToggleSwitchKnobFillOnPointerOver" }) Resources[c] = nuit;
 		}
 
 		public override void OnFrameworkInitializationCompleted()

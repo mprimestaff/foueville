@@ -1,5 +1,5 @@
 {
-  "version": "2.0",
+  "version": "2.8",
   "serveur": {
     "nom": "Foueville",
     "adresse": "",
@@ -12,46 +12,51 @@
       "titre": "Foueville",
       "texte": "Village, factions, guerres, carte et menus.",
       "requis": true,
-      "version": "2.0",
+      "version": "2.8",
       "url": "https://raw.githubusercontent.com/mprimestaff/foueville/main/mods/Foueville.tmod",
-      "sha256": "de8e6790d50663fa00ee1f4525158dbacac343039dcbd58122ccf13b06c2ef4e"
+      "sha256": "5b5e1113219e86c402291cb2dc36f3e1660662b937a9b45a1f1f5ea39798c851"
     },
     {
       "nom": "TerraVoxel",
       "titre": "3D Terraria",
-      "texte": "Le mod qui met le jeu en 3D. À ajouter toi-même.",
+      "texte": "Le mod qui met le jeu en 3D.",
       "requis": true,
-      "joueur": true,
       "atelier": "3856027527",
-      "version": "0.1.149"
+      "version": "0.1.149",
+      "sha256": "2436f5d065c0d2b0092e96ff1eb3a0c94e74ccc2198d9d884c89edf3a4303676",
+      "url": "https://raw.githubusercontent.com/mprimestaff/foueville/main/mods/TerraVoxel.tmod"
     },
     {
       "nom": "TerraVoxelLoD",
       "titre": "Vue lointaine",
       "texte": "Affiche le paysage plus loin.",
-      "joueur": true,
-      "atelier": "3865455167"
+      "atelier": "3865455167",
+      "version": "0.1",
+      "sha256": "2ebf69a0a31e57e181548081b559fb4b5d81907d21361304976b36fb712b3d70",
+      "url": "https://raw.githubusercontent.com/mprimestaff/foueville/main/mods/TerraVoxelLoD.tmod"
     },
     {
       "nom": "Terraria3DHDReshade",
       "titre": "HD Reshade",
       "texte": "Lumières et textures plus belles. Demande un bon PC.",
-      "joueur": true,
-      "atelier": "3864922267"
+      "atelier": "3864922267",
+      "version": "0.12.0",
+      "sha256": "77031d181a2cb4a71924fef4ac84c3544c23a961c3bda91dc8d54fc63013c2d8",
+      "url": "https://raw.githubusercontent.com/mprimestaff/foueville/main/mods/Terraria3DHDReshade.tmod"
     }
   ],
   "nouvelles": [
     {
-      "titre": "Menu admin",
-      "texte": "F4 ouvre le menu des admins : joueurs, heure, boss et objets. Le fusil à portails est sculpté et bien tenu."
+      "titre": "Tous les boss, et plus forts",
+      "texte": "L'Impératrice de la lumière a enfin son combat. Les boss se renforcent selon le nombre de joueurs, jusqu'à de vrais combats à dix."
     },
     {
-      "titre": "Portails transparents",
-      "texte": "On voit à travers le fusil à portails. Les yoyos sont en 3D et les grottes ont des parois lisses."
+      "titre": "Rappelle les boss battus",
+      "texte": "Dès qu'un boss a été battu en event, tout le monde peut fabriquer son sceau et l'appeler."
     },
     {
-      "titre": "Créatures resculptées",
-      "texte": "Monstres, boss, habitants, montures et familiers ont de vrais modèles 3D animés. Et le jeu tourne plus vite."
+      "titre": "Clavier et souris",
+      "texte": "Choix ZQSD ou WASD dans le menu P, onglet Aide. La touche Alt ne bloque plus la souris."
     }
   ]
 }
