@@ -13,7 +13,7 @@
       "texte": "Village, factions, guerres, carte et menus.",
       "requis": true,
       "version": "2.8",
-      "url": "https://raw.githubusercontent.com/mprimestaff/foueville/main/mods/Foueville.tmod",
+      "url": "https://raw.githubusercontent.com/mprimestaff/foueville/9bf4d9dded97a40108efae1b3c323c4ffd26665a/mods/Foueville.tmod",
       "sha256": "5b5e1113219e86c402291cb2dc36f3e1660662b937a9b45a1f1f5ea39798c851"
     },
     {
@@ -24,7 +24,7 @@
       "atelier": "3856027527",
       "version": "0.1.149",
       "sha256": "2436f5d065c0d2b0092e96ff1eb3a0c94e74ccc2198d9d884c89edf3a4303676",
-      "url": "https://raw.githubusercontent.com/mprimestaff/foueville/main/mods/TerraVoxel.tmod"
+      "url": "https://raw.githubusercontent.com/mprimestaff/foueville/51bb6f9914ce8a44e676c429a7b877774b2a7582/mods/TerraVoxel.tmod"
     },
     {
       "nom": "TerraVoxelLoD",
@@ -33,7 +33,7 @@
       "atelier": "3865455167",
       "version": "0.1",
       "sha256": "2ebf69a0a31e57e181548081b559fb4b5d81907d21361304976b36fb712b3d70",
-      "url": "https://raw.githubusercontent.com/mprimestaff/foueville/main/mods/TerraVoxelLoD.tmod"
+      "url": "https://raw.githubusercontent.com/mprimestaff/foueville/51bb6f9914ce8a44e676c429a7b877774b2a7582/mods/TerraVoxelLoD.tmod"
     },
     {
       "nom": "Terraria3DHDReshade",
@@ -42,7 +42,7 @@
       "atelier": "3864922267",
       "version": "0.12.0",
       "sha256": "77031d181a2cb4a71924fef4ac84c3544c23a961c3bda91dc8d54fc63013c2d8",
-      "url": "https://raw.githubusercontent.com/mprimestaff/foueville/main/mods/Terraria3DHDReshade.tmod"
+      "url": "https://raw.githubusercontent.com/mprimestaff/foueville/51bb6f9914ce8a44e676c429a7b877774b2a7582/mods/Terraria3DHDReshade.tmod"
     }
   ],
   "nouvelles": [
@@ -61,7 +61,7 @@
   ],
   "launcher": {
     "version": "1.2.0",
-    "url": "https://raw.githubusercontent.com/mprimestaff/foueville/main/Foueville.exe",
+    "url": "https://raw.githubusercontent.com/mprimestaff/foueville/c63bbd2fb37811fe3d678a2cfa96d78321a107ed/Foueville.exe",
     "sha256": "d41a7af36aeac6ee3867c21c8df3ea8460a2b1fffd5b7b9fc44ae8f99033533e"
   }
 }
