@@ -46,8 +46,17 @@
     }
   ],
   "nouvelles": [
-    "Crafts réparés : tous les ateliers se posent et le livre de recettes marche même avec un objet en main.",
-    "Boss : testés un par un, et ceux appelés par un admin sont visibles par tout le monde.",
-    "Village : la maison gagnée après un boss se construit aussi sur le serveur."
+    {
+      "titre": "Crafts réparés",
+      "texte": "Tous les ateliers se posent, et le livre de recettes marche même avec un objet en main."
+    },
+    {
+      "titre": "Boss testés un par un",
+      "texte": "17 boss battus en test. Ceux qu'un admin appelle sont visibles par tout le monde."
+    },
+    {
+      "titre": "Le village grandit en ligne",
+      "texte": "La maison gagnée après un boss se construit aussi sur le serveur."
+    }
   ]
 }
