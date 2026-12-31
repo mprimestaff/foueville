@@ -1,6 +1,6 @@
 displayName = Foueville
 author = Foueville
-version = 2.4
+version = 2.5
 modReferences = TerraVoxel
 sortAfter = TerraVoxel
 side = Both

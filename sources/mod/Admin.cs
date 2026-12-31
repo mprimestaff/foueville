@@ -278,6 +278,13 @@ namespace Foueville
 			if (!Etat.Fonde && B(sb, z.X + 2 * (w + 10), y, w, "Fonder le village", Vert)) { Fenetres.Ouvrir(Fenetres.Sorte.Admin); if (!Village.Occupe) Village.Fonder(); }
 			if (B(sb, z.X + 3 * (w + 10), y, w, "Délai des guerres", Bleu))
 				Saisie.Demander("Délai des guerres", $"Minutes d'annonce, puis durée. Exemple : 1440 60. Maintenant : {Factions.DelaiGuerre / 60} {Factions.DureeGuerre / 60}", 11, t => Factions.Demander("delai", t));
+			y += 60;
+			int pm = Factions.TerresParMembre, mx = Factions.MaxTerres;
+			Titre($"Terrains des factions : {pm} par membre, {mx} au maximum");
+			if (B(sb, z.X, y, w, "Par membre : moins", Bleu) && pm > 1) Factions.Demander("limites", $"{pm - 1} {mx}");
+			if (B(sb, z.X + w + 10, y, w, "Par membre : plus", Bleu)) Factions.Demander("limites", $"{pm + 1} {mx}");
+			if (B(sb, z.X + 2 * (w + 10), y, w, "Maximum : moins", Bleu) && mx > 1) Factions.Demander("limites", $"{pm} {mx - (mx > 5 ? 5 : 1)}");
+			if (B(sb, z.X + 3 * (w + 10), y, w, "Maximum : plus", Bleu)) Factions.Demander("limites", $"{pm} {(mx < 5 ? mx + 1 : mx + 5)}");
 		}
 
 		private static void Boss(SpriteBatch sb, Rectangle z)
