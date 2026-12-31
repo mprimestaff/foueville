@@ -42,7 +42,7 @@ namespace Foueville
 		{
 			if ((Etat.ZoneExiste || Factions.Toutes.Count > 0) && de >= 0 && de < 255 && Main.dedServ)
 			{
-				bool hote = Main.countsAsHostForGameplay[de];
+				bool hote = Main.countsAsHostForGameplay[de] || de == Village.Batisseur;
 				string id = Factions.IdDe(de);
 				bool Zone(int x, int y, int z) => !hote && Etat.Protege((d.Cx << 4) + x, y, (d.Cz << 4) + z) || !hote && !Factions.PeutConstruire(id, (d.Cx << 4) + x, (d.Cz << 4) + z);
 				bool Pres(SectionDiff.Thing a, SectionDiff.Thing b) => Math.Abs(a.X - b.X) <= 2 && Math.Abs(a.Z - b.Z) <= 2 && a.Y == b.Y;

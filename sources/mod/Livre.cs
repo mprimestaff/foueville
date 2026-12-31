@@ -100,10 +100,14 @@ namespace Foueville
 				for (int i = 0; i < Main.numAvailableRecipes; i++)
 					if (Garde(Main.availableRecipe[i], q))
 						_liste.Add(Main.availableRecipe[i]);
-			if (!_liste.Contains(_choix))
+			// La recette choisie reste choisie même quand il n'y a plus de quoi la faire : sinon le clic suivant en fabriquait une autre.
+			if (_choix < 0 || _choix >= Recipe.numRecipes || (_cherche, _sorte, guide) != _vue && !_liste.Contains(_choix))
 				_choix = _liste.Count > 0 ? _liste[0] : -1;
+			_vue = (_cherche, _sorte, guide);
 		}
 		private static long _complete = -1;
+		private static (string, int, bool) _vue;
+		private static int _enSerie = -1; // clic droit tenu : toujours la même recette, même si la liste bouge sous la souris
 
 		private static bool Garde(int i, string q) => (_sorte == 0 || _sortes[i] == _sorte) && (q == "" || _noms[i].Contains(q));
 
@@ -151,6 +155,7 @@ namespace Foueville
 			_ligne = Math.Clamp(_ligne, 0, Math.Max(0, total - lignes));
 			if (_liste.Count == 0)
 				Dessin.Texte(sb, guide ? "" : _cherche != "" ? "Rien ne correspond." : "Rien à fabriquer pour l'instant.", x, y + 8, Pale, 0.9f);
+			if (!Main.mouseRight) _enSerie = -1;
 			for (int i = 0; i < lignes * 6 && _ligne * 6 + i < _liste.Count; i++)
 			{
 				int k = _liste[_ligne * 6 + i];
@@ -169,9 +174,9 @@ namespace Foueville
 					_choix = k;
 					Main.mouseLeftRelease = false;
 				}
-				else if (Main.mouseRight && peut && !guide && Main.stackSplit <= 1) // clic droit : fabrique directement
+				else if (Main.mouseRight && peut && !guide && Main.stackSplit <= 1 && (_enSerie < 0 && Main.mouseRightRelease || _enSerie == k)) // clic droit : fabrique directement
 				{
-					_choix = k;
+					_choix = _enSerie = k;
 					ItemSlot.RefreshStackSplitCooldown();
 					Fabriquer(Main.recipe[k], 1);
 				}
@@ -207,7 +212,8 @@ namespace Foueville
 				{
 					Main.LocalPlayer.mouseInterface = true;
 					Main.HoverItem = b.Clone();
-					Main.hoverItemName = b.Name;
+					Main.hoverItemName = NomDe(recette, b);
+					if (Main.hoverItemName != b.Name) Main.HoverItem = new Item();
 					if (Main.mouseLeft && Main.mouseLeftRelease && !guide) // voir comment le fabriquer
 						for (int i = 0; i < Recipe.numRecipes; i++)
 							if (Main.recipe[i].createItem.type == b.type && !Main.recipe[i].Disabled)
@@ -225,12 +231,20 @@ namespace Foueville
 			if (guide)
 				return;
 			int by = r.Bottom - 34, lb = (r.Width - 24) / 5;
-			if (Inventaire.Bouton(sb, new Rectangle(r.X + 6, by, lb * 3, 30), peut ? "Fabriquer" : "Il te manque quelque chose", peut ? Vert : Eteint) && peut)
+			if (Inventaire.Bouton(sb, new Rectangle(r.X + 6, by, lb * 3, 30), peut ? "Fabriquer" : "Pas assez", peut ? Vert : Eteint) && peut)
 				Fabriquer(recette, 1);
 			if (Inventaire.Bouton(sb, new Rectangle(r.X + 10 + lb * 3, by, lb, 30), "x10", peut ? Vert : Eteint, "Dix fois, directement dans le sac") && peut)
 				Fabriquer(recette, 10);
 			if (Inventaire.Bouton(sb, new Rectangle(r.X + 14 + lb * 4, by, lb, 30), "Max", peut ? Vert : Eteint, "Autant que possible, directement dans le sac") && peut)
 				Fabriquer(recette, 999);
+		}
+
+		// « N'importe quel bois » plutôt que « Bois » quand la recette en accepte plusieurs.
+		private static string NomDe(Recipe r, Item b)
+		{
+			foreach (int g in r.acceptedGroups)
+				if (RecipeGroup.recipeGroups.TryGetValue(g, out RecipeGroup gr) && gr.ContainsItem(b.type)) return gr.GetText();
+			return b.Name;
 		}
 
 		private static int Possede(Recipe r, Item b)
@@ -282,28 +296,35 @@ namespace Foueville
 			Dessin.Texte(sb, t, r.X + 12, r.Y + 6, _cherche == "" && !_ecrit ? Pale * 0.7f : Color.White, Math.Min(0.95f, (r.Width - 24) / Math.Max(1f, Dessin.Large(t))));
 		}
 
-		// Une fois : l'objet va dans la main. En série : il va dans le sac, et on s'arrête quand il est plein.
-		public static void Fabriquer(Recipe recette, int fois)
+		// L'objet va dans le sac, quel que soit ce qu'on tient avec la souris. On s'arrête quand il est plein ou qu'il manque quelque chose.
+		public static int Fabriquer(Recipe recette, int fois)
 		{
 			Player j = Main.LocalPlayer;
-			for (int k = 0; k < fois; k++)
+			Item tenu = Main.mouseItem;
+			int faits = 0;
+			for (; faits < fois; faits++)
 			{
 				bool la = false;
 				for (int i = 0; i < Main.numAvailableRecipes && !la; i++)
 					la = Main.recipe[Main.availableRecipe[i]] == recette;
-				Item main = Main.mouseItem;
-				if (!la || !main.IsAir && (main.type != recette.createItem.type || main.stack + recette.createItem.stack > main.maxStack))
-					return;
-				Main.CraftItem(recette);
-				if (fois > 1)
+				if (!la) break;
+				if (!j.ItemSpace(recette.createItem).CanTakeItemToPersonalInventory)
 				{
-					Main.mouseItem = j.GetItem(j.whoAmI, Main.mouseItem, GetItemSettings.InventoryUIToInventorySettings);
-					Recipe.FindRecipes();
-					if (!Main.mouseItem.IsAir)
-						return;
+					Ecran.Annoncer("Ton sac est plein.");
+					break;
 				}
+				Main.mouseItem = new Item();
+				try
+				{
+					Main.CraftItem(recette);
+					Item reste = j.GetItem(j.whoAmI, Main.mouseItem, GetItemSettings.InventoryUIToInventorySettings);
+					if (!reste.IsAir) j.QuickSpawnItem(j.GetSource_Misc("Craft"), reste, reste.stack);
+				}
+				finally { Main.mouseItem = tenu; }
+				Recipe.FindRecipes();
 			}
-			Recipe.FindRecipes();
+			_signature = -1;
+			return faits;
 		}
 	}
 }

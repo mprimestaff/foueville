@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using Microsoft.Xna.Framework;
@@ -40,10 +41,94 @@ namespace Foueville
 		public static int Total => Maisons.Length;
 		public static int Debout => Maisons.Count(m => Etat.Batis.Contains(m.Etape));
 
-		public override void ClearWorld() => _travaux.Clear();
+		public override void ClearWorld() { _travaux.Clear(); _dus.Clear(); (Batisseur, _depuis, _tour, _attendu) = (-1, 0, 0, false); }
+
+		// ---- Maisons gagnées mais pas encore construites : on attend que le village soit chargé.
+		// Un serveur dédié n'a pas le terrain sous la main : il confie le chantier à un joueur qui se trouve près du village.
+		private static readonly List<string> _dus = new();
+		public static int Batisseur = -1; // ce joueur a le droit de modifier le village le temps du chantier
+		private static int _depuis, _tour, _repos;
+		private static bool _attendu;
+
+		public static string Dus => string.Join("/", _dus);
+
+		private static bool Charge(string etape) => Jeu.Pret && Maisons.Where(m => m.Etape == etape).All(m =>
+		{
+			for (int dx = -16; dx <= 16; dx += 8)
+				for (int dz = -16; dz <= 16; dz += 8)
+					if (!Jeu.G.World.IsLoaded(Etat.X + m.X + dx, Etat.Z + m.Z + dz)) return false;
+			return true;
+		});
+
+		private static string Noms(string etape) => string.Join(" et ", Maisons.Where(m => m.Etape == etape).Select(m => m.Pnj));
+
+		private static void Annoncer(string t, Color c)
+		{
+			if (Main.dedServ) Terraria.Chat.ChatHelper.BroadcastChatMessage(Terraria.Localization.NetworkText.FromLiteral(t), c);
+			else Jeu.Dire(t, c);
+		}
+
+		private static void Envoyer(byte quoi, string etape, int a = -1)
+		{
+			ModPacket p = Foueville.Moi.GetPacket();
+			p.Write((byte)13); p.Write(quoi); p.Write(etape);
+			p.Send(a);
+		}
+
+		private static void Suivre()
+		{
+			if (Main.netMode == NetmodeID.MultiplayerClient || _dus.Count == 0 || Main.GameUpdateCount % 60 != 0) return;
+			if (_repos > 0) { _repos--; return; }
+			string etape = _dus[0];
+			if (!Main.dedServ)
+			{
+				if (Occupe) return;
+				if (Charge(etape)) { _dus.RemoveAt(0); _attendu = false; Construire(etape); return; }
+			}
+			else if (Batisseur >= 0)
+			{
+				if (++_depuis > 90 || !Main.player[Batisseur].active) Batisseur = -1; // parti ou coincé : un autre s'en chargera
+				return;
+			}
+			else
+				for (int i = 0; i < 255; i++)
+				{
+					_tour = (_tour + 1) % 255;
+					if (!Main.player[_tour].active) continue;
+					Envoyer(0, etape, _tour);
+					break;
+				}
+			if (_attendu || ++_depuis < 4) return;
+			(_attendu, _depuis) = (true, 0);
+			Annoncer($"{etape} : victoire ! La maison de {Noms(etape)} se construira dès que quelqu'un passera au village.", Jeu.Vert);
+		}
+
+		public static void Recevoir(BinaryReader r, int de)
+		{
+			byte quoi = r.ReadByte();
+			string etape = r.ReadString();
+			if (!Main.dedServ)
+			{
+				if (quoi != 0 || Occupe || !Etat.Fonde || !Charge(etape)) return;
+				Envoyer(1, etape);
+				Construire(etape, true);
+			}
+			else if (quoi == 1 && Batisseur < 0 && _dus.Contains(etape)) (Batisseur, _depuis) = (de, 0);
+			else if (quoi is 2 or 3 && de == Batisseur)
+			{
+				Batisseur = -1;
+				if (quoi == 3) _repos = 5;
+				if (quoi == 3 || !_dus.Remove(etape)) return;
+				(_attendu, _depuis) = (false, 0);
+				Etat.Batis.Add(etape);
+				Etat.Partager();
+				Annoncer($"{etape} : victoire ! Nouvelle maison au village : {Noms(etape)}. {Debout} sur {Total}.", Jeu.Vert);
+			}
+		}
 
 		public override void PostUpdateEverything()
 		{
+			Suivre();
 			if (_travaux.Count == 0 || !Jeu.Pret)
 				return;
 			VoxelWorld monde = Jeu.G.World;
@@ -97,21 +182,24 @@ namespace Foueville
 
 		public static void Victoire(string boss)
 		{
-			if (Etat.Batis.Contains(boss))
-				return;
-			Construire(boss);
+			if (!Etat.Batis.Contains(boss) && !_dus.Contains(boss) && Maisons.Any(m => m.Etape == boss))
+				_dus.Add(boss);
 		}
 
-		private static void Construire(string etape)
+		private static bool _rate;
+		private static void Construire(string etape, bool pourServeur = false)
 		{
+			_travaux.Enqueue(Faire(() => _rate = false));
 			foreach (Maison m in Maisons.Where(m => m.Etape == etape))
 				_travaux.Enqueue(Batir(m));
 			_travaux.Enqueue(Faire(() =>
 			{
+				if (pourServeur) { Envoyer(_rate ? (byte)3 : (byte)2, etape); return; }
+				if (_rate && etape != "Départ") { _dus.Add(etape); _repos = 5; return; } // le terrain finit de charger : on réessaie dans 5 secondes
 				Etat.Batis.Add(etape);
 				Etat.Partager();
-				string noms = string.Join(" et ", Maisons.Where(m => m.Etape == etape).Select(m => m.Pnj));
-				Jeu.Dire(etape == "Départ" ? "Le village est prêt : 3 maisons sur " + Total + "." : $"{etape} vaincu ! Nouvelle maison au village : {noms}. {Debout} sur {Total}.", Jeu.Vert);
+				string noms = Noms(etape);
+				Jeu.Dire(etape == "Départ" ? "Le village est prêt : 3 maisons sur " + Total + "." : $"{etape} : victoire ! Nouvelle maison au village : {noms}. {Debout} sur {Total}.", Jeu.Vert);
 				SoundEngine.PlaySound(SoundID.AchievementComplete);
 			}));
 		}
@@ -205,8 +293,9 @@ namespace Foueville
 			Banc.Noter($"maison {m.Pnj}: {erreur ?? "ok"}");
 			if (erreur != null)
 			{
+				_rate = true;
 				Foueville.Moi.Logger.Warn($"Maison {m.Pnj} : {erreur}");
-				Jeu.Dire($"Maison de {m.Pnj} : {erreur}", Jeu.Rouge);
+				if (m.Etape == "Départ") Jeu.Dire($"Maison de {m.Pnj} : {erreur}", Jeu.Rouge);
 			}
 			yield return true;
 		}

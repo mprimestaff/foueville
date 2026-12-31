@@ -1,5 +1,5 @@
 {
-  "version": "2.6",
+  "version": "2.7",
   "serveur": {
     "nom": "Foueville",
     "adresse": "",
@@ -12,9 +12,9 @@
       "titre": "Foueville",
       "texte": "Village, factions, guerres, carte et menus.",
       "requis": true,
-      "version": "2.6",
+      "version": "2.7",
       "url": "https://raw.githubusercontent.com/mprimestaff/foueville/main/mods/Foueville.tmod",
-      "sha256": "0b53778810451c9239298b25c0cbb7fd1cc393e40f2e9a5ef932e1bddb09ed03"
+      "sha256": "e7675603c23e1bd5d34dec7185605af39334d222d9ce8e3a50e50270a0a80065"
     },
     {
       "nom": "TerraVoxel",
@@ -46,17 +46,8 @@
     }
   ],
   "nouvelles": [
-    {
-      "titre": "Tes terrains sur la carte",
-      "texte": "Le chef prend et rend des terrains d'un clic sur la carte. Limite : 16 par faction."
-    },
-    {
-      "titre": "Tout dans un menu",
-      "texte": "Touche P : voyager, joueurs, repères et aide. Plus aucune commande à taper."
-    },
-    {
-      "titre": "Plein de petits conforts",
-      "texte": "Zoom sur X, joueurs sur Tab, clic molette pour prendre le bloc visé, réassort automatique et repères."
-    }
+    "Crafts réparés : tous les ateliers se posent et le livre de recettes marche même avec un objet en main.",
+    "Boss : testés un par un, et ceux appelés par un admin sont visibles par tout le monde.",
+    "Village : la maison gagnée après un boss se construit aussi sur le serveur."
   ]
 }

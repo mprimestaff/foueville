@@ -25,6 +25,13 @@ namespace Foueville
 		{
 			Protection.Brancher(typeof(Mobs), "SpawnEncounter", Rencontre, typeof(int), typeof(Vector3), typeof(int), typeof(Vector3));
 			Protection.Brancher(typeof(Mobs), "Spawn", Spawn, typeof(int), typeof(Vector3));
+			// 3D Terraria oublie de noter la défaite du Cerfclope sur un serveur.
+			Protection.Brancher(typeof(TerraVoxel.Core.VoxelGame), "MarkDefeat", (Func<Func<int, bool>, int, bool>)((orig, id) =>
+			{
+				if (id != NPCID.Deerclops) return orig(id);
+				NPC.downedDeerclops = true;
+				return true;
+			}), typeof(int));
 		}
 
 		private static bool Bloque(Mobs m, int sorte) => Ferme && sorte >= 0 && Boss.Contains(m.KindAt(sorte).Id);
@@ -57,7 +64,7 @@ namespace Foueville
 
 		public override void PostUpdateEverything()
 		{
-			if (!Jeu.Pret || !Etat.Fonde || !Etat.Chef || Main.dedServ)
+			if (!Main.dedServ && !Jeu.Pret || !Etat.Fonde || Main.netMode == NetmodeID.MultiplayerClient)
 				return;
 			for (int i = 0; i < Liste.Length; i++)
 			{

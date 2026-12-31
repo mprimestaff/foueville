@@ -13,13 +13,15 @@ using Terraria.IO;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using TerraVoxel.Core;
+using TerraVoxel.Net;
+using TerraVoxel.Net.Game;
 
 namespace Foueville
 {
 	// Menu admin (F4 ou /admin). Le jeu de l'admin demande, le serveur vérifie ses droits et exécute.
 	public class Admin : ModSystem
 	{
-		public enum Acte : byte { Venir, Soigner, Geler, Muet, Droits, Expulser, Bannir, Heure, Pluie, Sauver, Annonce }
+		public enum Acte : byte { Venir, Soigner, Geler, Muet, Droits, Expulser, Bannir, Heure, Pluie, Sauver, Annonce, Boss }
 		private enum Onglet { Joueurs, Monde, Boss, Objets, Moi }
 
 		public static bool Batir, Invincible;
@@ -39,7 +41,7 @@ namespace Foueville
 		private static readonly (string Nom, int Id)[] Bosses =
 		{
 			("Roi Slime", 50), ("Œil de Cthulhu", 4), ("Dévoreur de mondes", 13), ("Cerveau", 266), ("Reine des abeilles", 222), ("Squeletron", 35), ("Cerfclope", 668),
-			("Reine Slime", 657), ("Jumeaux", 125), ("Destructeur", 134), ("Squeletron Prime", 127), ("Plantera", 262), ("Golem", 245), ("Duc Carpe", 370), ("Impératrice", 636), ("Cultiste", 439), ("Seigneur de la Lune", 398)
+			("Reine Slime", 657), ("Jumeaux", 125), ("Destructeur", 134), ("Squeletron Prime", 127), ("Plantera", 262), ("Golem", 245), ("Duc Carpe", 370), ("Cultiste", 439), ("Seigneur de la Lune", 398)
 		};
 
 		public override void Load()
@@ -80,6 +82,8 @@ namespace Foueville
 			if (Main.netMode == NetmodeID.SinglePlayer) { Executer(Main.myPlayer, a, cible, texte, nombre, p); return; }
 			Envoyer(-1, a, cible, texte, nombre, p);
 		}
+
+		public static void DemanderBoss(int id) => Demander(Acte.Boss, nombre: id);
 
 		public static void Annoncer(string t)
 		{
@@ -127,7 +131,29 @@ namespace Foueville
 				case Acte.Heure: (Main.dayTime, Main.time) = (nombre < 54000, nombre % 54000); Monde(); Dire("Heure changée."); break;
 				case Acte.Pluie: if (nombre == 1) Main.StartRain(); else Main.StopRain(); Monde(); Dire(nombre == 1 ? "Il pleut." : "Il fait beau."); break;
 				case Acte.Sauver: if (Main.netMode == NetmodeID.Server) { WorldFile.SaveWorld(); Dire("Monde enregistré."); } else Dire("En solo, le monde s'enregistre quand tu quittes."); break;
+				case Acte.Boss: Dire(Appeler(qui, nombre) ? "Le boss arrive !" : "Il ne peut pas apparaître ici ou maintenant.", Etat.EventOuvert); break;
 				case Acte.Annonce: if (texte.Trim() != "") Factions.Dire(-1, texte.Trim(), Jeu.Or, true); break;
+			}
+		}
+
+		// Le boss naît sur le serveur : tout le monde le voit et le combat, et sa défaite compte pour le village.
+		private static bool Appeler(int qui, int id)
+		{
+			if (Main.netMode != NetmodeID.Server)
+				return (bool)Jeu.Methode(typeof(VoxelGame), "SummonBoss", typeof(int), typeof(Vector3?)).Invoke(Jeu.G, new object[] { id, null });
+			NetMobServer m = NetGlue.Server?.Mobs;
+			if (m == null || !m.TryEyes(qui, out NetMobServer.Eyes yeux) || !yeux.HasState || yeux.World == null) return false;
+			int Sorte(int n) => (int)Jeu.Methode(typeof(VoxelGame), "NetServerKindOf", typeof(NetMobServer), typeof(int)).Invoke(null, new object[] { m, n });
+			object verrou = typeof(NetGlue).GetField("Gate", Jeu.Tout)?.GetValue(null) ?? m;
+			lock (verrou)
+			{
+				int sorte = Sorte(id);
+				Vector3 pieds = yeux.Feet;
+				if (!m.Mobs.FindSpawnSpot(yeux.World, pieds, Vector3.UnitX, m.Mobs.KindAt(sorte), out Vector3 la))
+					la = m.Mobs.BossBehind(yeux.World, pieds, Vector3.UnitX, m.Mobs.KindAt(sorte));
+				Vector3 second = new(2f * pieds.X - la.X, la.Y + 4f, 2f * pieds.Z - la.Z);
+				if (Vector3.DistanceSquared(second, la) < 32f) second.X += 10f;
+				return m.Mobs.SpawnEncounter(sorte, la, id == 125 ? Sorte(126) : -1, second);
 			}
 		}
 
@@ -303,9 +329,16 @@ namespace Foueville
 			for (int i = 0; i < Bosses.Length; i++)
 				if (B(sb, z.X + i % 3 * (w + 10), y + i / 3 * 50, w, Bosses[i].Nom, ouvert ? Bleu : new Color(36, 42, 74)) && ouvert)
 				{
-					bool ok = (bool)Jeu.Methode(typeof(VoxelGame), "SummonBoss", typeof(int), typeof(Vector3?)).Invoke(Jeu.G, new object[] { Bosses[i].Id, null });
-					if (ok) Fenetres.Ouvrir(Fenetres.Sorte.Admin);
-					else Jeu.Dire($"{Bosses[i].Nom} ne peut pas apparaître ici ou maintenant.", Jeu.Rouge);
+					// Hors de chez eux, certains boss s'enfuient aussitôt ou deviennent presque invincibles.
+					var (biomes, ou) = Bosses[i].Id switch { 13 => (new byte[] { 4, 5 }, "la corruption"), 266 => (new byte[] { 5 }, "le carmin"), 222 or 262 => (new byte[] { 3 }, "la jungle"), _ => (null, "") };
+					var chez = Jeu.Methode(typeof(TerraVoxel.Physics.Mobs), "InLand", typeof(TerraVoxel.World.VoxelWorld), typeof(Vector3), typeof(byte));
+					if (biomes != null && !Array.Exists(biomes, b => (bool)chez.Invoke(null, new object[] { Jeu.G.World, Jeu.Pos, b })))
+					{
+						Jeu.Dire($"{Bosses[i].Nom} : va dans {ou} pour l'appeler, sinon il s'enfuit.", Jeu.Rouge);
+						continue;
+					}
+					Fenetres.Ouvrir(Fenetres.Sorte.Admin);
+					Demander(Acte.Boss, nombre: Bosses[i].Id);
 				}
 		}
 
