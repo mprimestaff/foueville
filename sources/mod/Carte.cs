@@ -635,7 +635,7 @@ namespace Foueville
 			var titre = new Rectangle(16, 12, 300, 42);
 			Dessin.Panneau(sb, titre);
 			Dessin.Texte(sb, "Carte de Foueville", titre.X + 16, titre.Y + 9, Jeu.Or, 1.1f);
-			const string aide = "Glisser : déplacer     Clic droit : tourner     Molette : zoom     ZQSD : avancer     J : fermer";
+			string aide = $"Glisser : déplacer     Clic droit : tourner     Molette : zoom     {Clavier.Avancer} : avancer     {Clavier.Touche("Foueville/CarteFoueville")} : fermer";
 			var bas = new Rectangle((Main.screenWidth - (int)Dessin.Large(aide, 0.9f) - 36) / 2, Main.screenHeight - 46, (int)Dessin.Large(aide, 0.9f) + 36, 36);
 			Dessin.Panneau(sb, bas);
 			Dessin.Texte(sb, aide, bas.X + 18, bas.Y + 8, null, 0.9f);

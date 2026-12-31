@@ -57,6 +57,11 @@ Configs: {
 			Tooltip: Mounts, pets and mobs as real jointed models
 		}
 
+		ClavierAuto: {
+			Label: Follow the keyboard layout
+			Tooltip: AZERTY, QWERTY, QWERTZ... Your own bindings are kept.
+		}
+
 		ObjetEnMain: {
 			Label: Held item always visible
 			Tooltip: In F5 view and on other players

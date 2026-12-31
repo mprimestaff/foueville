@@ -265,6 +265,7 @@ namespace Foueville
 
 		private static void Perso(SpriteBatch sb, Rectangle r, Player j)
 		{
+			if (Portrait.Dessiner(sb, r)) return;
 			if (_perso == null || _persoDe != j)
 			{
 				_perso = new UICharacter(j, false, false, 1.9f);

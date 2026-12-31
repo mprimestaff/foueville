@@ -57,6 +57,11 @@ Configs: {
 			Tooltip: Montures, familiers et créatures en vrais modèles articulés
 		}
 
+		ClavierAuto: {
+			Label: Suivre la disposition du clavier
+			Tooltip: AZERTY, QWERTY, QWERTZ... Tes propres réglages sont gardés.
+		}
+
 		ObjetEnMain: {
 			Label: Objet visible en main
 			Tooltip: En vue F5 et sur les autres joueurs

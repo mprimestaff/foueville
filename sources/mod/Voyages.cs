@@ -193,7 +193,7 @@ namespace Foueville
 			if (sorte == Demande)
 			{
 				(moi._demandeur, moi._faireVenir, moi._demandeTemps) = (qui, faireVenir, Expire);
-				Jeu.Dire(moi.DemandeRecue + ". Y pour accepter, N pour refuser.", Jeu.Or);
+				Jeu.Dire(moi.DemandeRecue + $". {Clavier.Touche("Foueville/AccepterTpa")} pour accepter, {Clavier.Touche("Foueville/RefuserTpa")} pour refuser.", Jeu.Or);
 			}
 			else if (sorte == Non)
 				Jeu.Dire(nom + " a refusé.", Jeu.Rouge);

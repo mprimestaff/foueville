@@ -21,6 +21,8 @@ namespace Foueville
 	public class Modeles : ModSystem
 	{
 		private delegate HeldMesh OrigObjet(int objet, Color[] pixels, int large, int haut);
+		private delegate Matrix OrigPrise(int objet, HeldHold tenue, in HeldMotion m);
+		private delegate Matrix HookPrise(OrigPrise orig, int objet, HeldHold tenue, in HeldMotion m);
 		private delegate bool OrigMob(int npc, out ModelTable.Entry e);
 
 		private static readonly Dictionary<int, BoxModel> Objets = new();
@@ -47,6 +49,14 @@ namespace Foueville
 			// Son image est en diagonale, donc le jeu le tenait comme un bâton, canon en l'air. C'est une arme : on la pointe devant soi.
 			Protection.Brancher(typeof(HeldItemPose), "HoldFor", (HookTenue)((OrigTenue orig, in HeldItemFacts o) => o.Type == ItemID.PortalGun ? HeldHold.Aimed : orig(in o)), typeof(HeldItemFacts).MakeByRefType());
 			Protection.Brancher(typeof(ItemSculpt), "Crossbow", Objet, typeof(int), typeof(Color[]), typeof(int), typeof(int));
+			// À la première personne, la toile entière cacherait la vue : on la réduit autour de la main.
+			Protection.Brancher(typeof(HeldItemPose), "ForItem", (HookPrise)((OrigPrise orig, int o, HeldHold tenue, in HeldMotion m) =>
+			{
+				Matrix p = orig(o, tenue, in m);
+				if (o is not (ItemID.Umbrella or ItemID.TragicUmbrella)) return p;
+				Vector3 main = new(0f, -27f * HeldItemPose.PixelSize(54), 0f);
+				return Matrix.CreateTranslation(-main) * Matrix.CreateScale(0.6f) * Matrix.CreateTranslation(main) * p;
+			}), typeof(int), typeof(HeldHold), typeof(HeldMotion).MakeByRefType());
 			var slime = new Slime();
 			ModelTable.TryGet(NPCID.BlueSlime, out ModelTable.Entry vieux);
 			Mobs[NPCID.BlueSlime] = new ModelTable.Entry { Npc = NPCID.BlueSlime, Name = "Slime", Family = vieux?.Family ?? "crawlers", Frames = 2, Plan = slime };
@@ -233,7 +243,7 @@ namespace Foueville
 		private static HeldMesh Objet(OrigObjet orig, int objet, Color[] pixels, int large, int haut)
 		{
 			if (Sculptes.TryGetValue(objet, out var sculpte))
-				return Sculpte(sculpte, large, haut);
+				return Sculpte(sculpte, large, haut, objet != ItemID.PortalGun);
 			if (Objets.TryGetValue(objet, out BoxModel m))
 			{
 				HeldMesh h = ItemSculpt.Placed(m, large, haut);
@@ -278,15 +288,15 @@ namespace Foueville
 			}
 		}
 
-		private static HeldMesh Sculpte((Vector3[] P, Color[] C) s, int large, int haut)
+		private static HeldMesh Sculpte((Vector3[] P, Color[] C) s, int large, int haut, bool image)
 		{
 			Vector3 bas = new(float.MaxValue), dessus = new(float.MinValue);
 			foreach (Vector3 v in s.P) (bas, dessus) = (Vector3.Min(bas, v), Vector3.Max(dessus, v));
 			Vector3 milieu = (bas + dessus) * 0.5f, t = dessus - bas;
 			int cote = Math.Max(large, haut);
-			float grand = Math.Max(t.X, Math.Max(t.Y, t.Z)), pas = HeldItemPose.PixelSize(cote), k = pas * cote / grand * 0.5f;
+			float grand = Math.Max(t.X, Math.Max(t.Y, t.Z)), pas = HeldItemPose.PixelSize(cote), k = pas * cote / grand * (image ? 1f : 0.5f); // les parapluies gardent la taille et la place de leur image
 			var p = new Vector3[s.P.Length];
-			for (int i = 0; i < p.Length; i++) p[i] = (s.P[i] - milieu) * k + new Vector3(0.1f, -0.03f, 0f) * pas * cote;
+			for (int i = 0; i < p.Length; i++) p[i] = (s.P[i] - milieu) * k + (image ? Vector3.Zero : new Vector3(0.1f, -0.03f, 0f) * pas * cote);
 			return new HeldMesh { Corners = p, Colours = (Color[])s.C.Clone(), Quads = s.C.Length, Wide = large, Tall = haut, Cell = pas, Length = 0f, Grip = new Vector2(-large * 0.5f * pas + 2.5f * pas, -haut * 0.5f * pas + 2.5f * pas) };
 		}
 

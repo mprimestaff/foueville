@@ -31,6 +31,7 @@ namespace Foueville
 		[DefaultValue(true)] public bool Sculptures { get; set; } = true;
 		[DefaultValue(true)] public bool Animations { get; set; }
 		[DefaultValue(true)] public bool ObjetEnMain { get; set; }
+		[DefaultValue(true)] public bool ClavierAuto { get; set; } = true;
 
 		public static Reglages Moi => ModContent.GetInstance<Reglages>();
 	}
@@ -248,7 +249,7 @@ namespace Foueville
 				var r = new Rectangle(16, 176, l, 78);
 				Dessin.Panneau(sb, r);
 				Dessin.Texte(sb, demande, r.X + 18, r.Y + 14);
-				Dessin.Texte(sb, "Y : accepter     N : refuser", r.X + 18, r.Y + 42, Jeu.Or, 0.9f);
+				Dessin.Texte(sb, $"{Clavier.Touche("Foueville/AccepterTpa")} : accepter     {Clavier.Touche("Foueville/RefuserTpa")} : refuser", r.X + 18, r.Y + 42, Jeu.Or, 0.9f);
 			}
 			if (F3)
 				return;
