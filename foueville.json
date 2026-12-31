@@ -2,8 +2,8 @@
   "version": "2.8",
   "serveur": {
     "nom": "Foueville",
-    "adresse": "",
-    "port": 7777
+    "adresse": "91.197.6.108",
+    "port": 22656
   },
   "jeu": "2026.10.3.1",
   "mods": [
