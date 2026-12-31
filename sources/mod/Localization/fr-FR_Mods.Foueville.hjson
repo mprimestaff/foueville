@@ -1,4 +1,6 @@
 Keybinds: {
+	Zoom.DisplayName: Zoom
+	ListeJoueurs.DisplayName: Liste des joueurs
 	MenuAdmin.DisplayName: Menu admin
 	MenuFactions.DisplayName: Menu factions
 	CarteFoueville.DisplayName: Carte en relief
@@ -55,6 +57,21 @@ Configs: {
 		Sculptures: {
 			Label: Bêtes sculptées
 			Tooltip: Montures, familiers et créatures en vrais modèles articulés
+		}
+
+		NomVise: {
+			Label: Nom de ce qu'on vise
+			Tooltip: Bloc, meuble ou créature, en haut de l'écran
+		}
+
+		ReperesEcran: {
+			Label: Repères à l'écran
+			Tooltip: Tes repères, ta maison et ta dernière mort
+		}
+
+		Reassort: {
+			Label: Réassort automatique
+			Tooltip: Quand la pile en main se termine, une autre du sac la remplace
 		}
 
 		ClavierAuto: {

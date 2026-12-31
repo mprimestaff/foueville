@@ -130,7 +130,7 @@ namespace Foueville
 		private static bool Naitre(Dictionary<string, List<string>> t)
 		{
 			bool une = false;
-			foreach (var (nom, touche) in Lettres.Where(x => x.Key.StartsWith("Foueville/")).Select(x => (x.Key, x.Value)).Append(("Foueville/EcranF3", Keys.F3)).Append(("Foueville/MenuAdmin", Keys.F4)))
+			foreach (var (nom, touche) in Lettres.Where(x => x.Key.StartsWith("Foueville/")).Select(x => (x.Key, x.Value)).Append(("Foueville/EcranF3", Keys.F3)).Append(("Foueville/MenuAdmin", Keys.F4)).Append(("Foueville/Zoom", Keys.X)).Append(("Foueville/ListeJoueurs", Keys.Tab)))
 			{
 				if (_m.posees.ContainsKey(nom) || !t.TryGetValue(nom, out var l)) continue;
 				if (l.Count == 0) l.Add(touche.ToString());

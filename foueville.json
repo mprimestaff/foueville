@@ -1,5 +1,5 @@
 {
-  "version": "2.1",
+  "version": "2.2",
   "serveur": {
     "nom": "Foueville",
     "adresse": "",
@@ -12,9 +12,9 @@
       "titre": "Foueville",
       "texte": "Village, factions, guerres, carte et menus.",
       "requis": true,
-      "version": "2.1",
+      "version": "2.2",
       "url": "https://raw.githubusercontent.com/mprimestaff/foueville/main/mods/Foueville.tmod",
-      "sha256": "ca64ac02946dc17c6f8ea734ae609fee62985db621cc8788b24f88dde8c0c96e"
+      "sha256": "3c8d25f6809f18eb5af46263e40ed01db6e4186ad545749e90ac828147a1ed5e"
     },
     {
       "nom": "TerraVoxel",
@@ -47,16 +47,16 @@
   ],
   "nouvelles": [
     {
+      "titre": "Plein de petits conforts",
+      "texte": "Zoom sur X, joueurs sur Tab, clic molette pour prendre le bloc visé, repères, messages privés. Tape /aide en jeu."
+    },
+    {
       "titre": "Ton clavier est reconnu",
       "texte": "AZERTY, QWERTY ou QWERTZ : les touches se placent toutes seules. L'inventaire montre ton vrai personnage en 3D, et les parapluies ont du volume."
     },
     {
       "titre": "Menu admin",
       "texte": "F4 ouvre le menu des admins : joueurs, heure, boss et objets. Le fusil à portails est sculpté et bien tenu."
-    },
-    {
-      "titre": "Portails transparents",
-      "texte": "On voit à travers le fusil à portails. Les yoyos sont en 3D et les grottes ont des parois lisses."
     }
   ]
 }

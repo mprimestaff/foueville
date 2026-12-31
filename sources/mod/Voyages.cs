@@ -16,7 +16,8 @@ namespace Foueville
 		private const int Attente = 180, Combat = 300, Expire = 3600;
 		private const byte Demande = 0, Oui = 1, Non = 2;
 
-		private TagCompound _maisons = new();
+		private TagCompound _maisons = new(), _reperes = new();
+		private const int MaxReperes = 10;
 		private Vector3? _mort, _vers;
 		private int _versJoueur = -1, _reste, _coup = -Combat, _demandeur = -1, _demandeTemps;
 		private bool _faireVenir;
@@ -28,8 +29,44 @@ namespace Foueville
 
 		private static string Monde => Main.ActiveWorldFileData?.UniqueId.ToString() ?? "?";
 
-		public override void SaveData(TagCompound t) => t["maisons"] = _maisons;
-		public override void LoadData(TagCompound t) => _maisons = t.GetCompound("maisons") ?? new TagCompound();
+		public override void SaveData(TagCompound t) { t["maisons"] = _maisons; t["reperes"] = _reperes; }
+		public override void LoadData(TagCompound t) { _maisons = t.GetCompound("maisons") ?? new TagCompound(); _reperes = t.GetCompound("reperes") ?? new TagCompound(); }
+
+		// Repères du joueur, pour lui seul : ceux qu'il pose, sa maison et sa dernière mort.
+		private static readonly Color[] Teintes = { new(120, 200, 255), new(255, 190, 110), new(200, 150, 255), new(140, 240, 200), new(255, 150, 200) };
+		public System.Collections.Generic.IEnumerable<(string nom, Vector3 ou, Color c)> Reperes
+		{
+			get
+			{
+				int i = 0;
+				foreach (var (nom, v) in _reperes.GetCompound(Monde))
+					if (v is int[] { Length: 3 } m) yield return (nom, new Vector3(m[0] + 0.5f, m[1], m[2] + 0.5f), Teintes[i++ % Teintes.Length]);
+				if (MaisonIci is { } h) yield return ("Maison", h, Jeu.Vert);
+				if (_mort is { } p && !_retrouvee) yield return ("Mort", p, Jeu.Rouge);
+			}
+		}
+		private bool _retrouvee;
+
+		public void Repere(string[] a)
+		{
+			TagCompound ici = _reperes.GetCompound(Monde);
+			bool suppr = a.Length > 1 && a[0] == "suppr";
+			string nom = string.Join(" ", suppr ? a.Skip(1) : a).Trim();
+			if (nom == "") { Jeu.Dire(ici.Count == 0 ? "/repere <nom> pour marquer cet endroit." : "Tes repères : " + string.Join(", ", ici.Select(x => x.Key)) + ". /repere suppr <nom> pour en enlever un.", Jeu.Or); return; }
+			if (suppr)
+			{
+				string la = ici.Select(x => x.Key).FirstOrDefault(x => x.Equals(nom, StringComparison.OrdinalIgnoreCase));
+				if (la == null) Jeu.Dire("Pas de repère à ce nom.", Jeu.Rouge);
+				else { ici.Remove(la); _reperes[Monde] = ici; Jeu.Dire($"Repère « {la} » enlevé.", Jeu.Vert); }
+				return;
+			}
+			if (nom.Length > 20) nom = nom[..20];
+			if (!ici.ContainsKey(nom) && ici.Count >= MaxReperes) { Jeu.Dire($"{MaxReperes} repères au maximum. Enlèves-en un avec /repere suppr <nom>.", Jeu.Rouge); return; }
+			var (x, y, z) = Jeu.Bloc(Jeu.Pos + new Vector3(0, 0.1f, 0));
+			ici[nom] = new[] { x, y, z };
+			_reperes[Monde] = ici;
+			Jeu.Dire($"Repère « {nom} » posé. Tu le vois sur la carte et à l'écran.", Jeu.Vert);
+		}
 		public override void OnEnterWorld() { _mort = null; Arreter(); _demandeur = -1; }
 
 		public override void OnHurt(Player.HurtInfo info)
@@ -45,7 +82,11 @@ namespace Foueville
 		public override void Kill(double degats, int sens, bool pvp, PlayerDeathReason raison)
 		{
 			if (Player.whoAmI == Main.myPlayer && Jeu.Pret)
-				_mort = Jeu.Pos;
+			{
+				(_mort, _retrouvee) = (Jeu.Pos, false);
+				var (x, y, z) = Jeu.Bloc(Jeu.Pos);
+				Jeu.Dire($"Tu es mort en {x} {y} {z}. /back pour y retourner.", Jeu.Or);
+			}
 		}
 
 		private void Arreter() { _reste = 0; _vers = null; _versJoueur = -1; }
@@ -107,6 +148,7 @@ namespace Foueville
 		{
 			if (Player.whoAmI != Main.myPlayer || Main.dedServ || !Jeu.Pret)
 				return;
+			if (!_retrouvee && !Player.dead && _mort is { } tombe && Vector3.DistanceSquared(tombe, Jeu.Pos) < 25f) _retrouvee = true;
 			if (_demandeur >= 0 && (--_demandeTemps <= 0 || !Main.player[_demandeur].active))
 				_demandeur = -1;
 			if (_reste <= 0)

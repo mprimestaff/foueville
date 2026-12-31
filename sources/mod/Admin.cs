@@ -63,6 +63,8 @@ namespace Foueville
 				Ouvrir();
 		}
 
+		internal static bool EstMuet(int j) => _muets.Contains(j);
+
 		private static void Parler(On_ChatCommandProcessor.orig_ProcessIncomingMessage orig, ChatCommandProcessor soi, ChatMessage m, int de)
 		{
 			if (_muets.Contains(de)) Factions.Dire(de, "Tu es muet pour l'instant.", Jeu.Rouge);

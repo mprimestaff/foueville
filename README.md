@@ -23,6 +23,9 @@ Le launcher refuse un fichier dont l'empreinte `sha256` ne correspond pas.
 |---|---|
 | `/spawn` `/home` `/sethome` `/back` | se déplacer |
 | `/tpa` `/tpahere` | rejoindre un joueur ou le faire venir |
+| `/repere <nom>` | marquer un endroit sur la carte |
+| `/msg <joueur> <texte>` `/r <texte>` | messages privés |
+| `/aide` | toutes les touches et commandes |
 | `/f` ou touche G | factions |
 | `/f claim` `/f guerre <nom>` `/f assaut` | territoire et guerre |
 | `/f delai <minutes> <durée>` | réglage des guerres (admin) |

@@ -612,8 +612,8 @@ namespace Foueville
 				float y = _memoire.TryCell((int)sx, (int)sz, out int _, out int h, out int e) && h < _base0 + 60 ? h + e + 8 : _centre.Y + 8;
 				Etiquette(sb, new Vector3(sx, y, sz), f.Nom, Color.Lerp(f.Couleur, Color.White, 0.35f), 1f);
 			}
-			if (Voyages.Local.MaisonIci is { } m)
-				Etiquette(sb, m + new Vector3(0, 3, 0), "Maison", Jeu.Vert);
+			foreach (var (nom, ou, c) in Voyages.Local.Reperes)
+				Etiquette(sb, ou + new Vector3(0, 3, 0), nom, c);
 			// Les ennemis n'apparaissent pas : on ne montre que soi et sa faction.
 			Faction moi = Factions.Mienne;
 			if (moi != null && NetGlue.Client?.Others != null)
@@ -641,6 +641,8 @@ namespace Foueville
 			Dessin.Texte(sb, aide, bas.X + 18, bas.Y + 8, null, 0.9f);
 			if (Dessin.Bouton(sb, new Rectangle(Main.screenWidth - 206, 14, 190, 38), "Revenir à moi", new Color(43, 55, 120)))
 				_but = Jeu.Pos;
+			if (Dessin.Bouton(sb, new Rectangle(Main.screenWidth - 206, 58, 190, 38), "Ajouter un repère", new Color(44, 122, 60)))
+				Fenetres.Ecrire("/repere ");
 		}
 	}
 }

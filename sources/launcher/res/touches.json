@@ -1600,6 +1600,12 @@
    ],
    "Foueville/MenuAdmin": [
     "F4"
+   ],
+   "Foueville/Zoom": [
+    "X"
+   ],
+   "Foueville/ListeJoueurs": [
+    "Tab"
    ]
   },
   "Gamepad": {

@@ -1,4 +1,6 @@
 Keybinds: {
+	Zoom.DisplayName: Zoom
+	ListeJoueurs.DisplayName: Player list
 	MenuAdmin.DisplayName: Admin menu
 	MenuFactions.DisplayName: Factions menu
 	CarteFoueville.DisplayName: Relief map
@@ -55,6 +57,21 @@ Configs: {
 		Sculptures: {
 			Label: Sculpted creatures
 			Tooltip: Mounts, pets and mobs as real jointed models
+		}
+
+		NomVise: {
+			Label: Name of what you aim at
+			Tooltip: Block, furniture or creature, at the top of the screen
+		}
+
+		ReperesEcran: {
+			Label: Waypoints on screen
+			Tooltip: Your waypoints, your home and your last death
+		}
+
+		Reassort: {
+			Label: Automatic refill
+			Tooltip: When the held stack runs out, another one from the bag replaces it
 		}
 
 		ClavierAuto: {

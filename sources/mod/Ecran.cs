@@ -31,6 +31,9 @@ namespace Foueville
 		[DefaultValue(true)] public bool Sculptures { get; set; } = true;
 		[DefaultValue(true)] public bool Animations { get; set; }
 		[DefaultValue(true)] public bool ObjetEnMain { get; set; }
+		[DefaultValue(true)] public bool NomVise { get; set; } = true;
+		[DefaultValue(true)] public bool ReperesEcran { get; set; } = true;
+		[DefaultValue(true)] public bool Reassort { get; set; } = true;
 		[DefaultValue(true)] public bool ClavierAuto { get; set; } = true;
 
 		public static Reglages Moi => ModContent.GetInstance<Reglages>();
@@ -153,7 +156,10 @@ namespace Foueville
 				else if (Barre)
 					BarreDuBas(sb);
 				if (!Main.playerInventory)
+				{
 					Bandeaux(sb);
+					if (!Main.LocalPlayer.dead) Confort.Dessiner(sb);
+				}
 				if (F3 && !Main.playerInventory)
 					DessinerF3(sb);
 				return true;
