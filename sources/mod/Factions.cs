@@ -24,7 +24,7 @@ namespace Foueville
 		public readonly Dictionary<string, string> Membres = new(); // empreinte -> pseudo
 		public readonly HashSet<long> Terres = new();
 		public Color Couleur => Factions.Teintes[Teinte % Factions.Teintes.Length];
-		public int Limite => Math.Min(Factions.MaxTerres, Factions.TerresParMembre * Membres.Count);
+		public int Limite => Factions.MaxTerres;
 	}
 
 	public class Guerre
@@ -39,8 +39,8 @@ namespace Foueville
 	// Factions, territoires et guerres. L'hôte décide de tout ; les joueurs reçoivent une copie.
 	public class Factions : ModSystem
 	{
-		public const int ParMembreOrigine = 4, MaxOrigine = 20;
-		public static int TerresParMembre = ParMembreOrigine, MaxTerres = MaxOrigine; // réglable par un admin
+		public const int MaxOrigine = 16;
+		public static int MaxTerres = MaxOrigine; // par faction, quel que soit le nombre de membres ; réglable par un admin
 		public static readonly Color[] Teintes = { new(232, 84, 84), new(84, 146, 240), new(98, 205, 110), new(240, 176, 64), new(182, 112, 236), new(76, 208, 208), new(240, 120, 190), new(190, 190, 200) };
 
 		public static readonly Dictionary<string, Faction> Toutes = new(StringComparer.OrdinalIgnoreCase);
@@ -112,7 +112,7 @@ namespace Foueville
 			_patron = null;
 			Array.Clear(_ids);
 			(DelaiGuerre, DureeGuerre, _decalage) = (24 * 3600, 3600, 0);
-			(TerresParMembre, MaxTerres) = (ParMembreOrigine, MaxOrigine);
+			MaxTerres = MaxOrigine;
 			Version++;
 		}
 
@@ -131,7 +131,7 @@ namespace Foueville
 				t["patron"] = _patron;
 			if (_admins.Count > 0)
 				t["admins"] = _admins.ToList();
-			if (Toutes.Count == 0 && DelaiGuerre == 24 * 3600 && DureeGuerre == 3600 && TerresParMembre == ParMembreOrigine && MaxTerres == MaxOrigine)
+			if (Toutes.Count == 0 && DelaiGuerre == 24 * 3600 && DureeGuerre == 3600 && MaxTerres == MaxOrigine)
 				return;
 			using var m = new MemoryStream();
 			Ecrire(new BinaryWriter(m));
@@ -157,10 +157,10 @@ namespace Foueville
 
 		private static void Ecrire(BinaryWriter w)
 		{
-			w.Write((byte)2);
+			w.Write((byte)3);
 			w.Write(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
 			w.Write(DelaiGuerre); w.Write(DureeGuerre);
-			w.Write((short)TerresParMembre); w.Write((short)MaxTerres);
+			w.Write((short)MaxTerres);
 			w.Write((short)Toutes.Count);
 			foreach (Faction f in Toutes.Values)
 			{
@@ -181,7 +181,8 @@ namespace Foueville
 			if (reseau)
 				_decalage = heure - DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 			DelaiGuerre = r.ReadInt32(); DureeGuerre = r.ReadInt32();
-			(TerresParMembre, MaxTerres) = version >= 2 ? (r.ReadInt16(), r.ReadInt16()) : (ParMembreOrigine, MaxOrigine);
+			MaxTerres = version >= 3 ? r.ReadInt16() : MaxOrigine;
+			if (version == 2) r.ReadInt32(); // l'ancienne limite, par membre et par faction
 			Toutes.Clear(); Guerres.Clear();
 			for (int n = r.ReadInt16(); n > 0; n--)
 			{
@@ -324,7 +325,7 @@ namespace Foueville
 			for (int a = -1; a <= 2; a++)
 				for (int b = -1; b <= 2; b++)
 					if (Etat.Contient((cx + a << 4) - (a == 2 ? 1 : 0), (cz + b << 4) - (b == 2 ? 1 : 0))) return "Trop près du spawn.";
-			if (f.Terres.Count >= f.Limite) return f.Limite >= MaxTerres ? $"Limite atteinte : {MaxTerres} terrains par faction." : $"Limite atteinte : {f.Limite} terrains ({TerresParMembre} par membre).";
+			if (f.Terres.Count >= f.Limite) return $"Limite atteinte : {MaxTerres} terrains par faction.";
 			if (f.Terres.Count > 0 && !Voisins.Any(v => f.Terres.Contains(Cle(cx + v.Item1, cz + v.Item2)))) return "Le terrain doit toucher les vôtres.";
 			return null;
 		}
@@ -432,11 +433,10 @@ namespace Foueville
 			}
 			else if (verbe == "limites")
 			{
-				string[] m = reste.Split(' ');
 				if (Main.netMode == NetmodeID.Server && !Main.countsAsHostForGameplay[qui]) Non("Réservé aux admins.");
-				else if (m.Length == 2 && int.TryParse(m[0], out int pm) && int.TryParse(m[1], out int mx))
+				else if (int.TryParse(reste, out int mx))
 				{
-					(TerresParMembre, MaxTerres) = (Math.Clamp(pm, 1, 50), Math.Clamp(mx, 1, 500));
+					MaxTerres = Math.Clamp(mx, 1, 500);
 					Partager();
 				}
 				return;

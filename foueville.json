@@ -1,5 +1,5 @@
 {
-  "version": "2.5",
+  "version": "2.6",
   "serveur": {
     "nom": "Foueville",
     "adresse": "",
@@ -12,9 +12,9 @@
       "titre": "Foueville",
       "texte": "Village, factions, guerres, carte et menus.",
       "requis": true,
-      "version": "2.5",
+      "version": "2.6",
       "url": "https://raw.githubusercontent.com/mprimestaff/foueville/main/mods/Foueville.tmod",
-      "sha256": "8fd50cf08279cb6883e33d8219f4d0102f8eac6f997075d8af933b0b473834b0"
+      "sha256": "0b53778810451c9239298b25c0cbb7fd1cc393e40f2e9a5ef932e1bddb09ed03"
     },
     {
       "nom": "TerraVoxel",
@@ -48,7 +48,7 @@
   "nouvelles": [
     {
       "titre": "Tes terrains sur la carte",
-      "texte": "Le chef prend et rend des terrains d'un clic sur la carte. Limite : 4 par membre, 20 par faction."
+      "texte": "Le chef prend et rend des terrains d'un clic sur la carte. Limite : 16 par faction."
     },
     {
       "titre": "Tout dans un menu",
