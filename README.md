@@ -5,7 +5,7 @@ Un SMP dans Terraria en 3D : village commun, factions, guerres annoncées, boss 
 ## Jouer
 
 1. Installe Terraria et tModLoader sur Steam.
-2. Télécharge `Foueville.exe` dans [Releases](https://github.com/mprimestaff/foueville/releases/latest) et ouvre-le.
+2. Télécharge [Foueville.exe](https://github.com/mprimestaff/foueville/raw/main/Foueville.exe) et ouvre-le.
 3. Ajoute le mod 3D Terraria dans l'onglet Mods. Il n'est pas fourni ici.
 
 ## Mettre à jour le serveur ou les mods
