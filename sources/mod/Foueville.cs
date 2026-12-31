@@ -23,6 +23,7 @@ namespace Foueville
 				case 8: Factions.RecevoirDroits(r); break;
 				case 7: Factions.RecevoirCoup(r, de); break;
 				case 10: Admin.Recevoir(r, de); break;
+				case 12: Factions.RecevoirInvitation(r); break;
 				case 11: Prive.Recevoir(r, de); break;
 				case 9: Skins.Recevoir(r, de); break;
 			}

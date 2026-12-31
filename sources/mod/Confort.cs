@@ -66,7 +66,7 @@ namespace Foueville
 
 		public override void PostUpdateInput()
 		{
-			if (Main.dedServ || Main.gameMenu || !Jeu.Pret || Main.drawingPlayerChat || Main.LocalPlayer.dead || !PlayerInput.Triggers.JustPressed.MouseMiddle) return;
+			if (Main.dedServ || Main.gameMenu || !Jeu.Pret || Main.drawingPlayerChat || Saisie.Ouverte || Main.LocalPlayer.dead || !PlayerInput.Triggers.JustPressed.MouseMiddle) return;
 			if (!Fenetres.Menu) { Choisir(ItemVise()); return; }
 			if (!Inventaire.Ouvert || !Main.mouseItem.IsAir) return;
 			if (Main.LocalPlayer.chest != -1 && Main.mouseY < Main.screenHeight / 2) ItemSorting.SortChest();
@@ -269,6 +269,9 @@ namespace Foueville
 	public static class Prive
 	{
 		private static int _dernier = -1;
+		public static int Dernier => _dernier;
+		public static bool NonLu;
+		public static void Ouvrir(int j) => Saisie.Demander("Message à " + Main.player[j].name, "Lui seul le verra.", 200, t => { if (Main.player[j].active) Partir(j, t); });
 
 		public static void Envoyer(string[] a)
 		{
@@ -314,7 +317,8 @@ namespace Foueville
 				return;
 			}
 			_dernier = qui;
-			Jeu.Dire($"[{Main.player[qui].name} → toi] {t}", Rose);
+			NonLu = true;
+			Jeu.Dire($"[{Main.player[qui].name}] {t}   (touche {Clavier.Touche("Foueville/MenuJeu")} pour répondre)", Rose);
 			Terraria.Audio.SoundEngine.PlaySound(SoundID.MenuTick);
 		}
 	}
@@ -326,15 +330,7 @@ namespace Foueville
 	{
 		public override string Command => "aide";
 		public override string Description => "Les touches et les commandes";
-		protected override void Faire(string[] a)
-		{
-			string T(string n) => Clavier.Touche("Foueville/" + n);
-			Jeu.Dire("Touches", Jeu.Or);
-			Jeu.Dire($"{Clavier.Avancer} : bouger   {Clavier.Touche("Inventory")} : inventaire   {T("OuvrirChat")} : chat   {T("CarteFoueville")} : carte   {T("MenuFactions")} : factions");
-			Jeu.Dire($"{T("Zoom")} : zoom   {T("ListeJoueurs")} : joueurs   Clic molette : prendre le bloc visé, ou trier dans l'inventaire");
-			Jeu.Dire("Commandes", Jeu.Or);
-			Jeu.Dire("/spawn   /home   /sethome   /back   /tpa <joueur>   /tpahere <joueur>");
-			Jeu.Dire("/msg <joueur> <texte>   /r <texte>   /repere <nom>   /f");
-		}
+		protected override void Faire(string[] a) { MenuJeu.Aller(3); if (Fenetres.Ouverte != Fenetres.Sorte.Menu) Fenetres.Ouvrir(Fenetres.Sorte.Menu); }
+
 	}
 }

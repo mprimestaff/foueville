@@ -642,7 +642,7 @@ namespace Foueville
 			if (Dessin.Bouton(sb, new Rectangle(Main.screenWidth - 206, 14, 190, 38), "Revenir à moi", new Color(43, 55, 120)))
 				_but = Jeu.Pos;
 			if (Dessin.Bouton(sb, new Rectangle(Main.screenWidth - 206, 58, 190, 38), "Ajouter un repère", new Color(44, 122, 60)))
-				Fenetres.Ecrire("/repere ");
+				MenuJeu.NouveauRepere();
 		}
 	}
 }

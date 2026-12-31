@@ -599,6 +599,8 @@ namespace Foueville
 			}
 		}
 
+		public static bool AUnSkin(int j) => De[j] != null;
+
 		public static void Changer(Skin s)
 		{
 			Garder(Main.LocalPlayer.name, s);
@@ -630,11 +632,16 @@ namespace Foueville
 		{
 			if (a.Length == 0) { c.Reply(Usage, Jeu.Or); return; }
 			if (a[0].ToLowerInvariant() is "enlever" or "retirer" or "off") { Skins.Changer(null); c.Reply("Tu as repris ton apparence Terraria.", Jeu.Or); return; }
-			c.Reply("Je cherche le skin de " + a[0] + "...", Jeu.Or);
-			Skins.Demander(a[0], (s, e) =>
+			Chercher(a[0]);
+		}
+
+		public static void Chercher(string pseudo)
+		{
+			Ecran.Annoncer("Je cherche le skin de " + pseudo + "...");
+			Skins.Demander(pseudo, (s, e) =>
 			{
 				if (s != null) Skins.Changer(s);
-				Ecran.Annoncer(s != null ? "Skin de " + a[0] + " mis !" : e);
+				Ecran.Annoncer(s != null ? "Skin de " + pseudo + " mis !" : e);
 			});
 		}
 	}

@@ -15,7 +15,7 @@ namespace Foueville
 	// Les écrans ouverts par une touche : factions (G) et carte (J). Ils libèrent la souris et bloquent les coups.
 	public class Fenetres : ModSystem
 	{
-		public enum Sorte { Rien, Factions, Carte, Admin }
+		public enum Sorte { Rien, Factions, Carte, Admin, Menu }
 		public static Sorte Ouverte { get; private set; }
 		private static ModKeybind _factions, _carte;
 		private static int _page;
@@ -58,6 +58,7 @@ namespace Foueville
 
 		public static void Ouvrir(Sorte s)
 		{
+			Saisie.Fermer();
 			Ouverte = Ouverte == s ? Sorte.Rien : s;
 			if (Ouverte == Sorte.Carte)
 				Carte.Ouvrir();
@@ -67,31 +68,40 @@ namespace Foueville
 		{
 			if (Main.dedServ || Main.gameMenu || Main.drawingPlayerChat || Main.editSign || Main.editChest || !Jeu.Pret)
 				return;
+			if (Saisie.Ouverte && !Main.LocalPlayer.dead) { Main.playerInventory = false; return; }
 			if (Main.playerInventory && Ouverte != Sorte.Rien) // Échap ferme l'écran sans ouvrir l'inventaire
 			{
 				Ouverte = Sorte.Rien;
 				Main.playerInventory = false;
 			}
 			if (Main.LocalPlayer.dead)
+			{
 				Ouverte = Sorte.Rien;
+				Saisie.Fermer();
+			}
+			if (Admin.Ecrit) return;
 			if (_factions.JustPressed) Ouvrir(Sorte.Factions);
 			else if (_carte.JustPressed) Ouvrir(Sorte.Carte);
 			if (Ouverte == Sorte.Carte)
 				Carte.Souris();
 		}
 
-		internal static void Ecrire(string debut)
-		{
-			Ouverte = Sorte.Rien;
-			Main.OpenPlayerChat();
-			PlayerInput.WritingText = true;
-			Main.chatText = debut;
-		}
 
 		private static readonly Color Bleu = new(43, 55, 120), VertB = new(44, 122, 60), RougeB = new(150, 48, 52), Pale = new(211, 218, 255);
 
 		public static void Dessiner(SpriteBatch sb)
 		{
+			bool question = Saisie.Ouverte, clic = Main.mouseLeftRelease;
+			if (question) Main.mouseLeftRelease = false; // rien ne réagit derrière la question
+			Ecrans(sb);
+			if (!question) return;
+			Main.mouseLeftRelease = clic;
+			Saisie.Dessiner(sb);
+		}
+
+		private static void Ecrans(SpriteBatch sb)
+		{
+			if (Ouverte == Sorte.Menu) { MenuJeu.Dessiner(sb); return; }
 			if (Ouverte == Sorte.Carte) { Carte.Dessiner(sb); return; }
 			if (Ouverte == Sorte.Admin) { Admin.Dessiner(sb); return; }
 			if (Ouverte != Sorte.Factions) return;
@@ -117,7 +127,15 @@ namespace Foueville
 			for (int i = 0; i < t.Length; i++)
 				Dessin.Texte(sb, t[i], x, y + 46 + i * 26, i == 0 ? Color.White : Pale, 0.95f);
 			if (Dessin.Bouton(sb, new Rectangle(x, r.Bottom - 64, r.Width - 36, 44), "Créer une faction", VertB))
-				Ecrire("/f creer ");
+				Saisie.Demander("Créer une faction", "Son nom : 3 à 16 lettres ou chiffres, sans espace.", 16, t => Factions.Demander("creer", t));
+			int yi = y + 46 + t.Length * 26 + 14;
+			foreach (string nom in Factions.Invitations.Where(Factions.Toutes.ContainsKey).Take(3).ToList())
+			{
+				Dessin.Creux(sb, new Rectangle(x, yi, r.Width - 36, 44));
+				Dessin.Texte(sb, nom + " t'invite", x + 14, yi + 11, Jeu.Or, 0.95f);
+				if (Dessin.Bouton(sb, new Rectangle(r.Right - 156, yi + 5, 130, 34), "Rejoindre", VertB)) Factions.Demander("rejoindre", nom);
+				yi += 50;
+			}
 		}
 
 		private static void Mienne(SpriteBatch sb, Rectangle r, Faction f)
@@ -136,6 +154,11 @@ namespace Foueville
 				bool la = Main.player.Any(p => p.active && p.name == nom);
 				Dessin.Plein(sb, new Rectangle(x + 2, y + 7, 8, 8), la ? Jeu.Vert : new Color(110, 116, 150));
 				Dessin.Texte(sb, nom + (id == f.Chef ? "  (chef)" : ""), x + 20, y, la ? Color.White : Pale, 0.95f);
+				if (chef && id != f.Chef)
+				{
+					if (Dessin.BoutonSur(sb, new Rectangle(r.Right - 238, y - 1, 138, 24), "Nommer chef", Bleu, "chef " + nom)) Factions.Demander("chef", nom);
+					if (Dessin.BoutonSur(sb, new Rectangle(r.Right - 94, y - 1, 76, 24), "Virer", RougeB, "virer " + nom)) Factions.Demander("virer", nom);
+				}
 				y += 25;
 			}
 			var (bx, _, bz) = Jeu.Bloc(Jeu.Pos);
@@ -147,12 +170,12 @@ namespace Foueville
 				if (ici == f ? Dessin.Bouton(sb, new Rectangle(x, yb, w, 40), "Rendre ce terrain", Bleu) : Dessin.Bouton(sb, new Rectangle(x, yb, w, 40), "Prendre ce terrain", VertB))
 					Factions.Demander(ici == f ? "unclaim" : "claim");
 				if (Dessin.Bouton(sb, new Rectangle(x + w + 10, yb, w, 40), "Inviter", Bleu))
-					Ecrire("/f inviter ");
+					_invite = !_invite;
 			}
 			if (Dessin.Bouton(sb, new Rectangle(x, yb + 50, w, 40), "Voir la carte", Bleu))
 				Ouvrir(Sorte.Carte);
-			if (Dessin.Bouton(sb, new Rectangle(x + w + 10, yb + 50, w, 40), "Quitter", RougeB))
-				Ecrire("/f quitter");
+			if (Dessin.BoutonSur(sb, new Rectangle(x + w + 10, yb + 50, w, 40), chef && f.Membres.Count > 1 ? "Dissoudre" : "Quitter", RougeB, "quitter"))
+				Factions.Demander(chef && f.Membres.Count > 1 ? "dissoudre" : "quitter");
 			if (Factions.EnGuerre(ici, f) && Dessin.Bouton(sb, new Rectangle(x, yb + 100, r.Width - 36, 40), "Assaut sur un coffre", RougeB))
 			{
 				Ouverte = Sorte.Rien;
@@ -160,8 +183,30 @@ namespace Foueville
 			}
 		}
 
+		private static bool _invite;
+
+		// Les joueurs connectés qui n'ont pas de faction, à inviter d'un clic.
+		private static void Inviter(SpriteBatch sb, Rectangle r)
+		{
+			int x = r.X + 18, y = r.Y + 14;
+			Dessin.Texte(sb, "Inviter un joueur", x, y, Jeu.Or, 1.15f);
+			y += 40;
+			var libres = Main.player.Where(p => p.active && p.whoAmI != Main.myPlayer && !Factions.Toutes.Values.Any(f => f.Membres.ContainsValue(p.name))).OrderBy(p => p.name).Take(8).ToList();
+			if (libres.Count == 0) Dessin.Texte(sb, "Personne à inviter : tous ont une faction.", x, y, Pale, 0.95f);
+			foreach (Player p in libres)
+			{
+				Dessin.Creux(sb, new Rectangle(x, y, r.Width - 36, 42));
+				Dessin.Texte(sb, p.name, x + 14, y + 10);
+				if (Dessin.Bouton(sb, new Rectangle(r.Right - 148, y + 5, 124, 32), "Inviter", VertB)) Factions.Demander("inviter", p.name);
+				y += 48;
+			}
+			if (Dessin.Bouton(sb, new Rectangle(x, r.Bottom - 58, r.Width - 36, 40), "Retour", Bleu)) _invite = false;
+		}
+
 		private static void Liste(SpriteBatch sb, Rectangle r, Faction moi)
 		{
+			if (_invite && moi?.Chef == Identite.Moi) { Inviter(sb, r); return; }
+			_invite = false;
 			int x = r.X + 18, y = r.Y + 14;
 			Dessin.Texte(sb, "Guerres", x, y, Jeu.Or, 1.15f);
 			y += 34;
@@ -176,6 +221,11 @@ namespace Foueville
 				Dessin.Texte(sb, $"{g.A} contre {g.B}", x, y);
 				Dessin.Texte(sb, enCours ? $"fin dans {Factions.Duree(g.Fin - Factions.Maintenant)}" : $"dans {Factions.Duree(g.Debut - Factions.Maintenant)}", r.Right - 18, y, enCours ? Jeu.Rouge : Jeu.Or, 0.95f, 1f);
 				y += 28;
+				if (moi != null && moi.Chef == Identite.Moi && g.Concerne(moi.Nom))
+				{
+					if (Dessin.BoutonSur(sb, new Rectangle(x, y, r.Width - 36, 32), "Proposer ou accepter la paix", VertB, "paix")) Factions.Demander("paix");
+					y += 40;
+				}
 			}
 			y += 12;
 			var autres = Factions.Toutes.Values.OrderByDescending(f => f.Membres.Count).ToList();
@@ -193,8 +243,8 @@ namespace Foueville
 				bool bouton = chef && f != moi && f.Terres.Count > 0 && moi.Terres.Count > 0 && !Factions.Guerres.Any(g => g.Concerne(f.Nom) || g.Concerne(moi.Nom));
 				if (!bouton)
 					Dessin.Texte(sb, $"{f.Membres.Count} membre{(f.Membres.Count > 1 ? "s" : "")}, {f.Terres.Count} terrain{(f.Terres.Count > 1 ? "s" : "")}", r.Right - 32, y + 11, Pale, 0.85f, 1f);
-				else if (Dessin.Bouton(sb, new Rectangle(r.Right - 148, y + 5, 124, 32), "Guerre", RougeB))
-					Ecrire("/f guerre " + f.Nom); // il faut valider : une déclaration ne part pas sur un clic
+				else if (Dessin.BoutonSur(sb, new Rectangle(r.Right - 148, y + 5, 124, 32), "Guerre", RougeB, "guerre " + f.Nom))
+					Factions.Demander("guerre", f.Nom);
 				y += 48;
 			}
 			if (pages > 1)

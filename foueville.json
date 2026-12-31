@@ -1,5 +1,5 @@
 {
-  "version": "2.2",
+  "version": "2.3",
   "serveur": {
     "nom": "Foueville",
     "adresse": "",
@@ -12,9 +12,9 @@
       "titre": "Foueville",
       "texte": "Village, factions, guerres, carte et menus.",
       "requis": true,
-      "version": "2.2",
+      "version": "2.3",
       "url": "https://raw.githubusercontent.com/mprimestaff/foueville/main/mods/Foueville.tmod",
-      "sha256": "3c8d25f6809f18eb5af46263e40ed01db6e4186ad545749e90ac828147a1ed5e"
+      "sha256": "8b8974fec03ff0dc897ace8d9e0c16fe4d2061e51c8116a0ee1dca226b0bf304"
     },
     {
       "nom": "TerraVoxel",
@@ -47,16 +47,16 @@
   ],
   "nouvelles": [
     {
+      "titre": "Tout dans un menu",
+      "texte": "Touche P : voyager, joueurs, repères et aide. Plus aucune commande à taper."
+    },
+    {
       "titre": "Plein de petits conforts",
-      "texte": "Zoom sur X, joueurs sur Tab, clic molette pour prendre le bloc visé, repères, messages privés. Tape /aide en jeu."
+      "texte": "Zoom sur X, joueurs sur Tab, clic molette pour prendre le bloc visé, réassort automatique et repères."
     },
     {
       "titre": "Ton clavier est reconnu",
       "texte": "AZERTY, QWERTY ou QWERTZ : les touches se placent toutes seules. L'inventaire montre ton vrai personnage en 3D, et les parapluies ont du volume."
-    },
-    {
-      "titre": "Menu admin",
-      "texte": "F4 ouvre le menu des admins : joueurs, heure, boss et objets. Le fusil à portails est sculpté et bien tenu."
     }
   ]
 }

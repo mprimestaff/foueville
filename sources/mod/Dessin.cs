@@ -50,6 +50,19 @@ namespace Foueville
 
 		public static float Large(string t, float e = 1f) => FontAssets.MouseText.Value.MeasureString(t).X * e;
 
+		// Un geste qu'on ne rattrape pas demande un second clic, dans les trois secondes.
+		private static string _cle;
+		private static uint _quand;
+		public static bool BoutonSur(SpriteBatch sb, Rectangle r, string t, Color c, string cle, bool sur = true)
+		{
+			bool arme = sur && _cle == cle && Main.GameUpdateCount - _quand < 180;
+			if (!Bouton(sb, r, arme ? "Sûr ?" : t, arme ? new Color(190, 60, 60) : c)) return false;
+			Main.mouseLeftRelease = false;
+			if (arme || !sur) { _cle = null; return true; }
+			(_cle, _quand) = (cle, Main.GameUpdateCount);
+			return false;
+		}
+
 		public static bool Bouton(SpriteBatch sb, Rectangle r, string t, Color c)
 		{
 			bool dessus = r.Contains(Main.mouseX, Main.mouseY);

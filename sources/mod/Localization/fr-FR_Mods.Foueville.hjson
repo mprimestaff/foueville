@@ -1,4 +1,5 @@
 Keybinds: {
+	MenuJeu.DisplayName: Menu de Foueville
 	Zoom.DisplayName: Zoom
 	ListeJoueurs.DisplayName: Liste des joueurs
 	MenuAdmin.DisplayName: Menu admin

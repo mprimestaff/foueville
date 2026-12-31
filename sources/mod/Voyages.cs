@@ -38,13 +38,21 @@ namespace Foueville
 		{
 			get
 			{
-				int i = 0;
-				foreach (var (nom, v) in _reperes.GetCompound(Monde))
-					if (v is int[] { Length: 3 } m) yield return (nom, new Vector3(m[0] + 0.5f, m[1], m[2] + 0.5f), Teintes[i++ % Teintes.Length]);
+				foreach (var x in MesReperes) yield return x;
 				if (MaisonIci is { } h) yield return ("Maison", h, Jeu.Vert);
 				if (_mort is { } p && !_retrouvee) yield return ("Mort", p, Jeu.Rouge);
 			}
 		}
+		public System.Collections.Generic.IEnumerable<(string nom, Vector3 ou, Color c)> MesReperes
+		{
+			get
+			{
+				int i = 0;
+				foreach (var (nom, v) in _reperes.GetCompound(Monde))
+					if (v is int[] { Length: 3 } m) yield return (nom, new Vector3(m[0] + 0.5f, m[1], m[2] + 0.5f), Teintes[i++ % Teintes.Length]);
+			}
+		}
+		public Vector3? MortIci => _mort;
 		private bool _retrouvee;
 
 		public void Repere(string[] a)
@@ -52,7 +60,7 @@ namespace Foueville
 			TagCompound ici = _reperes.GetCompound(Monde);
 			bool suppr = a.Length > 1 && a[0] == "suppr";
 			string nom = string.Join(" ", suppr ? a.Skip(1) : a).Trim();
-			if (nom == "") { Jeu.Dire(ici.Count == 0 ? "/repere <nom> pour marquer cet endroit." : "Tes repères : " + string.Join(", ", ici.Select(x => x.Key)) + ". /repere suppr <nom> pour en enlever un.", Jeu.Or); return; }
+			if (nom == "") { Jeu.Dire(ici.Count == 0 ? "Donne un nom à ce repère." : "Tes repères : " + string.Join(", ", ici.Select(x => x.Key)) + ".", Jeu.Or); return; }
 			if (suppr)
 			{
 				string la = ici.Select(x => x.Key).FirstOrDefault(x => x.Equals(nom, StringComparison.OrdinalIgnoreCase));
@@ -61,7 +69,7 @@ namespace Foueville
 				return;
 			}
 			if (nom.Length > 20) nom = nom[..20];
-			if (!ici.ContainsKey(nom) && ici.Count >= MaxReperes) { Jeu.Dire($"{MaxReperes} repères au maximum. Enlèves-en un avec /repere suppr <nom>.", Jeu.Rouge); return; }
+			if (!ici.ContainsKey(nom) && ici.Count >= MaxReperes) { Jeu.Dire($"{MaxReperes} repères au maximum. Enlèves-en un dans le menu.", Jeu.Rouge); return; }
 			var (x, y, z) = Jeu.Bloc(Jeu.Pos + new Vector3(0, 0.1f, 0));
 			ici[nom] = new[] { x, y, z };
 			_reperes[Monde] = ici;
@@ -85,7 +93,7 @@ namespace Foueville
 			{
 				(_mort, _retrouvee) = (Jeu.Pos, false);
 				var (x, y, z) = Jeu.Bloc(Jeu.Pos);
-				Jeu.Dire($"Tu es mort en {x} {y} {z}. /back pour y retourner.", Jeu.Or);
+				Jeu.Dire($"Tu es mort en {x} {y} {z}. Touche {Clavier.Touche("Foueville/MenuJeu")} pour y retourner.", Jeu.Or);
 			}
 		}
 
@@ -105,7 +113,7 @@ namespace Foueville
 				return;
 			}
 			_maisons[Monde] = new[] { x, y, z };
-			Jeu.Dire("Maison enregistrée. Reviens-y avec /home.", Jeu.Vert);
+			Jeu.Dire("Maison enregistrée. Tu peux y revenir depuis le menu.", Jeu.Vert);
 		}
 
 		public Vector3? MaisonIci => _maisons.TryGet(Monde, out int[] m) && m.Length == 3 ? new Vector3(m[0] + 0.5f, m[1], m[2] + 0.5f) : null;
@@ -115,7 +123,7 @@ namespace Foueville
 			if (_maisons.TryGet(Monde, out int[] m) && m.Length == 3)
 				Partir(new Vector3(m[0] + 0.5f, m[1], m[2] + 0.5f), "ta maison");
 			else
-				Jeu.Dire("Tu n'as pas de maison. Va chez toi et tape /sethome.", Jeu.Rouge);
+				Jeu.Dire("Tu n'as pas de maison. Pose-la depuis le menu.", Jeu.Rouge);
 		}
 
 		public void Retour()

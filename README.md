@@ -17,21 +17,18 @@ Le launcher lit `foueville.json` à chaque ouverture.
 
 Le launcher refuse un fichier dont l'empreinte `sha256` ne correspond pas.
 
-## Commandes
+## En jeu
 
-| Commande | Effet |
+| Touche | Effet |
 |---|---|
-| `/spawn` `/home` `/sethome` `/back` | se déplacer |
-| `/tpa` `/tpahere` | rejoindre un joueur ou le faire venir |
-| `/repere <nom>` | marquer un endroit sur la carte |
-| `/msg <joueur> <texte>` `/r <texte>` | messages privés |
-| `/aide` | toutes les touches et commandes |
-| `/f` ou touche G | factions |
-| `/f claim` `/f guerre <nom>` `/f assaut` | territoire et guerre |
-| `/f delai <minutes> <durée>` | réglage des guerres (admin) |
-| `/foue event` `/foue fin` | ouvrir et fermer un event de boss (admin) |
-| F4 ou `/admin` | menu admin |
-| `/annonce <texte>` | message à tout le monde (admin) |
-| `admin <joueur>` | dans la console du serveur |
+| P | menu de Foueville : voyager, joueurs, repères, aide |
+| G | factions et guerres |
+| J | carte en relief |
+| E | inventaire et recettes |
+| Tab | joueurs connectés |
+| X | zoom |
+| F4 | menu admin |
+
+Pour nommer un admin, tape `admin <joueur>` dans la console du serveur.
 
 Projet non commercial. Crédits dans `sources/mod/CREDITS.txt`.

@@ -107,7 +107,7 @@ namespace Foueville
 
 		public override void ClearWorld()
 		{
-			Toutes.Clear(); Guerres.Clear(); _terres.Clear(); _invites.Clear(); _paix.Clear(); _admins.Clear();
+			Toutes.Clear(); Guerres.Clear(); _terres.Clear(); Invitations.Clear(); _invites.Clear(); _paix.Clear(); _admins.Clear();
 			_patron = null;
 			Array.Clear(_ids);
 			(DelaiGuerre, DureeGuerre, _decalage) = (24 * 3600, 3600, 0);
@@ -289,6 +289,21 @@ namespace Foueville
 				DonnerDroits(de, true);
 		}
 
+		// Invitations reçues par ce joueur, pour le bouton « Rejoindre ».
+		public static readonly HashSet<string> Invitations = new(StringComparer.OrdinalIgnoreCase);
+		private static void Inviter(int j, string f)
+		{
+			if (Main.netMode != NetmodeID.Server) return;
+			ModPacket p = Foueville.Moi.GetPacket();
+			p.Write((byte)12); p.Write(f);
+			p.Send(j);
+		}
+		public static void RecevoirInvitation(BinaryReader r)
+		{
+			string f = r.ReadString();
+			if (Main.netMode == NetmodeID.MultiplayerClient) Invitations.Add(f);
+		}
+
 		private static void DonnerDroits(int j, bool oui)
 		{
 			Main.countsAsHostForGameplay[j] = oui;
@@ -303,7 +318,7 @@ namespace Foueville
 			if (Main.netMode != NetmodeID.MultiplayerClient)
 				return;
 			Main.countsAsHostForGameplay[Main.myPlayer] = oui;
-			Jeu.Dire(oui ? "Tu es admin de Foueville : /foue pour gérer." : "Tu n'es plus admin.", Jeu.Or);
+			Jeu.Dire(oui ? "Tu es admin de Foueville : touche F4 pour gérer." : "Tu n'es plus admin.", Jeu.Or);
 		}
 
 		// Depuis la console du serveur : admin <joueur>
@@ -393,7 +408,7 @@ namespace Foueville
 			{
 				string[] m = reste.Split(' ', StringSplitOptions.RemoveEmptyEntries);
 				if (Main.netMode == NetmodeID.Server && !Main.countsAsHostForGameplay[qui]) Non("Réservé à celui qui héberge la partie.");
-				else if (m.Length != 2 || !int.TryParse(m[0], out int d) || !int.TryParse(m[1], out int l) || d < 0 || l < 1 || d > 20160 || l > 1440) Non("/f delai <minutes avant la guerre> <durée en minutes>");
+				else if (m.Length != 2 || !int.TryParse(m[0], out int d) || !int.TryParse(m[1], out int l) || d < 0 || l < 1 || d > 20160 || l > 1440) Non("Il faut deux nombres : les minutes d'annonce, puis la durée.");
 				else
 				{
 					(DelaiGuerre, DureeGuerre) = (d * 60, l * 60);
@@ -402,7 +417,7 @@ namespace Foueville
 				}
 				return;
 			}
-			else if (f == null) { Non("Tu n'as pas de faction. /f creer <nom>"); return; }
+			else if (f == null) { Non("Tu n'as pas de faction. Crée-en une dans le menu Factions."); return; }
 
 			if (verbe is "inviter" or "virer" or "guerre" or "paix" or "dissoudre" or "claim" or "unclaim" or "chef" && !chef)
 			{
@@ -435,7 +450,8 @@ namespace Foueville
 						if (!_invites.TryGetValue(f.Nom, out var l)) _invites[f.Nom] = l = new HashSet<string>();
 						l.Add(pid);
 						Oui(p.name + " est invité.");
-						Dire(p.whoAmI, $"{moi} t'invite dans {f.Nom}. Tape /f rejoindre {f.Nom}", Jeu.Or, true);
+						Dire(p.whoAmI, $"{moi} t'invite dans {f.Nom}. Ouvre le menu Factions pour accepter.", Jeu.Or, true);
+						Inviter(p.whoAmI, f.Nom);
 					}
 					break;
 				}
@@ -451,7 +467,7 @@ namespace Foueville
 					}
 					break;
 				case "quitter":
-					if (chef && f.Membres.Count > 1) Non("Donne d'abord ta place : /f chef <joueur>");
+					if (chef && f.Membres.Count > 1) Non("Donne d'abord ta place à un autre membre.");
 					else if (Guerres.Any(g => g.Concerne(f.Nom))) Non("Impossible tant qu'une guerre est prévue ou en cours.");
 					else
 					{
@@ -533,7 +549,7 @@ namespace Foueville
 						Partager();
 						Dire(-1, $"{g.A} et {g.B} font la paix.", Jeu.Vert, true);
 					}
-					else Dire(-1, $"{f.Nom} propose la paix à {g.Contre(f.Nom)}. L'autre chef doit taper /f paix.", Jeu.Or);
+					else Dire(-1, $"{f.Nom} propose la paix à {g.Contre(f.Nom)}. L'autre chef peut accepter dans le menu Factions.", Jeu.Or);
 					break;
 				}
 				case "assaut": // prévient les défenseurs
@@ -546,7 +562,7 @@ namespace Foueville
 					break;
 				}
 				default:
-					Non("Commande inconnue. Tape /f");
+					Non("Action inconnue.");
 					break;
 			}
 		}

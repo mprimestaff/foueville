@@ -638,7 +638,7 @@ namespace Foueville
 			}
 			if (_dit != "")
 				Dessin.Texte(sb, _dit, x, y + 206, _dit.StartsWith("C'est bon") ? new Color(150, 230, 140) : new Color(255, 170, 160), Math.Min(1f, l / Dessin.Large(_dit)));
-			Dessin.Texte(sb, "Les autres joueurs te verront avec. En jeu : /skin <pseudo>", x, y + 246, Pale, 0.9f);
+			Dessin.Texte(sb, "Les autres joueurs te verront avec. Il se change aussi en jeu, dans le menu.", x, y + 246, Pale, 0.9f);
 			return va;
 		}
 

@@ -110,7 +110,7 @@ namespace Foueville
 				_videChat--;
 				Main.chatText = "";
 			}
-			if (Main.dedServ || Main.gameMenu || Main.drawingPlayerChat || Main.editSign || Main.editChest)
+			if (Main.dedServ || Main.gameMenu || Main.drawingPlayerChat || Main.editSign || Main.editChest || Saisie.Ouverte || Admin.Ecrit)
 				return;
 			if (_chat.JustPressed && !Main.playerInventory && Jeu.Pret)
 			{
@@ -264,7 +264,7 @@ namespace Foueville
 			if (ici != null)
 			{
 				bool ennemi = Factions.EnGuerre(ici, moi);
-				string t = ici == moi ? "Ton territoire" : ennemi ? "En guerre : /f assaut pour voler" : "Territoire protégé";
+				string t = ici == moi ? "Ton territoire" : ennemi ? $"En guerre : touche {Clavier.Touche("Foueville/MenuFactions")} pour voler" : "Territoire protégé";
 				var r = new Rectangle(16, 100, (int)Math.Max(Dessin.Large(t, 0.85f), Dessin.Large(ici.Nom)) + 52, 66);
 				Dessin.Panneau(sb, r, 0.92f);
 				Dessin.Plein(sb, new Rectangle(r.X + 12, r.Y + 13, 6, 40), ici.Couleur);

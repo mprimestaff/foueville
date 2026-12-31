@@ -28,6 +28,7 @@ namespace Foueville
 		private static int _choisi = -1, _page, _sur = -1;
 		private static string _surQuoi, _cherche = "", _filtre;
 		private static bool _ecrit;
+		internal static bool Ecrit => _ecrit && Fenetres.Ouverte == Fenetres.Sorte.Admin;
 		private static readonly object _bosses = new();
 		private static List<Item> _objets = new();
 		private static readonly HashSet<int> _geles = new(), _muets = new();
@@ -59,7 +60,7 @@ namespace Foueville
 		public override void PostUpdateInput()
 		{
 			if (Fenetres.Ouverte != Fenetres.Sorte.Admin) _ecrit = false;
-			if (!Main.dedServ && !Main.gameMenu && !Main.drawingPlayerChat && !_ecrit && Jeu.Pret && _touche.JustPressed)
+			if (!Main.dedServ && !Main.gameMenu && !Main.drawingPlayerChat && !_ecrit && !Saisie.Ouverte && Jeu.Pret && _touche.JustPressed)
 				Ouvrir();
 		}
 
@@ -272,8 +273,11 @@ namespace Foueville
 			if (B(sb, z.X + w + 10, y, w, "Plus grand", Bleu) && Etat.ZoneExiste && Etat.Rayon < 200) { Etat.Rayon += 5; Etat.Partager(); }
 			y += 60;
 			Titre("Serveur");
-			if (B(sb, z.X, y, w, "Annonce", Vert)) Fenetres.Ecrire("/annonce ");
+			if (B(sb, z.X, y, w, "Annonce", Vert)) Saisie.Demander("Annonce", "Le message s'affiche chez tous les joueurs.", 120, Annoncer);
 			if (B(sb, z.X + w + 10, y, w, "Enregistrer", Bleu)) Demander(Acte.Sauver);
+			if (!Etat.Fonde && B(sb, z.X + 2 * (w + 10), y, w, "Fonder le village", Vert)) { Fenetres.Ouvrir(Fenetres.Sorte.Admin); if (!Village.Occupe) Village.Fonder(); }
+			if (B(sb, z.X + 3 * (w + 10), y, w, "Délai des guerres", Bleu))
+				Saisie.Demander("Délai des guerres", $"Minutes d'annonce, puis durée. Exemple : 1440 60. Maintenant : {Factions.DelaiGuerre / 60} {Factions.DureeGuerre / 60}", 11, t => Factions.Demander("delai", t));
 		}
 
 		private static void Boss(SpriteBatch sb, Rectangle z)
