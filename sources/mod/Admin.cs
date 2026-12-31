@@ -22,7 +22,7 @@ namespace Foueville
 	// Menu admin (F4 ou /admin). Le jeu de l'admin demande, le serveur vérifie ses droits et exécute.
 	public class Admin : ModSystem
 	{
-		public enum Acte : byte { Venir, Soigner, Geler, Muet, Droits, Expulser, Bannir, Heure, Pluie, Sauver, Annonce, Boss }
+		public enum Acte : byte { Venir, Soigner, Geler, Muet, Droits, Expulser, Bannir, Heure, Pluie, Sauver, Annonce, Boss, Nettoyer }
 		private enum Onglet { Joueurs, Monde, Boss, Objets, Moi }
 
 		public static bool Batir, Invincible;
@@ -128,6 +128,7 @@ namespace Foueville
 				case Acte.Pluie: if (nombre == 1) Main.StartRain(); else Main.StopRain(); Monde(); Dire(nombre == 1 ? "Il pleut." : "Il fait beau."); break;
 				case Acte.Sauver: if (Main.netMode == NetmodeID.Server) { WorldFile.SaveWorld(); Dire("Monde enregistré."); } else Dire("En solo, le monde s'enregistre quand tu quittes."); break;
 				case Acte.Boss: Dire(Appeler(qui, nombre) ? "Le boss arrive !" : "Il ne peut pas apparaître ici ou maintenant.", Etat.EventOuvert); break;
+				case Acte.Nettoyer: if (Main.netMode == NetmodeID.Server) Menage.Prevoir(20); else Dire("Le nettoyage ne sert que sur un serveur."); break;
 				case Acte.Annonce: if (texte.Trim() != "") Factions.Dire(-1, texte.Trim(), Jeu.Or, true); break;
 			}
 		}
@@ -299,6 +300,7 @@ namespace Foueville
 			Titre("Serveur");
 			if (B(sb, z.X, y, w, "Annonce", Vert)) Saisie.Demander("Annonce", "Le message s'affiche chez tous les joueurs.", 120, Annoncer);
 			if (B(sb, z.X + w + 10, y, w, "Enregistrer", Bleu)) Demander(Acte.Sauver);
+			if (Etat.Fonde && B(sb, z.X + 2 * (w + 10), y, w, "Nettoyer le sol", Bleu)) Demander(Acte.Nettoyer);
 			if (!Etat.Fonde && B(sb, z.X + 2 * (w + 10), y, w, "Fonder le village", Vert)) { Fenetres.Ouvrir(Fenetres.Sorte.Admin); if (!Village.Occupe) Village.Fonder(); }
 			if (B(sb, z.X + 3 * (w + 10), y, w, "Délai des guerres", Bleu))
 				Saisie.Demander("Délai des guerres", $"Minutes d'annonce, puis durée. Exemple : 1440 60. Maintenant : {Factions.DelaiGuerre / 60} {Factions.DureeGuerre / 60}", 11, t => Factions.Demander("delai", t));

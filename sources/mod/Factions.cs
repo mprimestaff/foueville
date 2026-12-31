@@ -262,7 +262,10 @@ namespace Foueville
 			Executer(de, verbe, reste, x, z);
 		}
 
-		private static Vector3? PosServeur(int j)
+		// La faction d'un joueur, côté serveur comme côté joueur.
+		public static Faction DeJoueur(int j) => Main.dedServ ? De(_ids[j]) : j == Main.myPlayer ? Mienne : Toutes.Values.FirstOrDefault(f => f.Membres.ContainsValue(Main.player[j].name));
+
+		public static Vector3? PosServeur(int j)
 		{
 			if (NetGlue.Server == null || Jeu.Lire(NetGlue.Server, "_clients") is not IDictionary d || !d.Contains(j) || !(bool)Jeu.Lire(d[j], "HasState"))
 				return null;

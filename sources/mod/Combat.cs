@@ -1,106 +1,50 @@
 using System;
-using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Terraria;
-using Terraria.DataStructures;
-using Terraria.ID;
-using Terraria.Localization;
 using Terraria.ModLoader;
 using TerraVoxel.Core;
-using TerraVoxel.Net.Game;
-using TerraVoxel.Physics;
 
 namespace Foueville
 {
-	// 3D Terraria ne gère pas les coups entre joueurs : on les ajoute, pour les guerres seulement.
+	// Le PvP façon Minecraft : actif partout, sans bouton. Le spawn est neutre et on ne blesse pas sa propre faction.
+	// Les coups, les tirs et les explosions sont ceux de 3D Terraria ; on lui dit seulement qui a le droit de se battre.
 	public class Combat : ModSystem
 	{
-		private delegate void OrigCoup(VoxelGame jeu, Player j, Item o, float portee, float repos, HashSet<int> touches, bool encore);
-		private static readonly Dictionary<(int, int), uint> _touches = new();
+		private delegate void OrigDebout(VoxelGame g);
 
 		public override void Load()
 		{
+			Protection.Brancher(typeof(VoxelGame), "MayFight", (Func<Func<int, int, bool>, int, int, bool>)((orig, a, b) => Permis(a, b)), typeof(int), typeof(int));
+			// 3D Terraria ne regarde les adversaires que si le PvP de Terraria est allumé : on l'allume juste le temps de ce calcul.
 			if (!Main.dedServ)
-				Protection.Brancher(typeof(VoxelGame), "SwingAt", Coup, typeof(Player), typeof(Item), typeof(float), typeof(float), typeof(HashSet<int>), typeof(bool));
-		}
-
-		private static bool Actif => Jeu.Pret && Main.netMode == NetmodeID.MultiplayerClient && NetGlue.Client?.Others != null && Factions.Guerres.Count > 0 && Factions.Mienne != null;
-
-		private static void Coup(OrigCoup orig, VoxelGame jeu, Player j, Item o, float portee, float repos, HashSet<int> touches, bool encore)
-		{
-			orig(jeu, j, o, portee, repos, touches, encore);
-			if (!Actif)
-				return;
-			Vector3 oeil = jeu.Player.EyePosition, regard = jeu.Player.LookDirection;
-			foreach (var (id, s) in NetGlue.Client.Others)
-			{
-				Vector3 v = new Vector3(s.X, s.Y + 1f, s.Z) - oeil;
-				float d = v.Length();
-				if (d > portee + 0.4f || d > 1f && Vector3.Dot(v / d, regard) < 0.6f || !Factions.Ennemi(id) || Mur(oeil, v, d))
-					continue;
-				Toucher(id, -1, Math.Max(1, (int)(j.GetWeaponDamage(o) * Main.rand.NextFloat(0.9f, 1.1f))), regard, j.GetWeaponKnockback(o), Math.Max(12, (uint)(repos * 60f)));
-			}
-		}
-
-		private static bool Mur(Vector3 de, Vector3 v, float d)
-		{
-			for (float k = 0.5f; k < d - 0.5f; k += 0.25f)
-			{
-				var (x, y, z) = Jeu.Bloc(de + v / d * k);
-				if (Jeu.G.World.IsSolid(x, y, z))
-					return true;
-			}
-			return false;
-		}
-
-		private static void Toucher(int id, int tir, int degats, Vector3 sens, float force, uint repos)
-		{
-			if (_touches.TryGetValue((id, tir), out uint t) && Main.GameUpdateCount - t < repos)
-				return;
-			_touches[(id, tir)] = Main.GameUpdateCount;
-			sens.Y = 0;
-			if (sens.LengthSquared() > 0.001f)
-				sens.Normalize();
-			Factions.Frapper(id, degats, sens * Math.Clamp(force, 0f, 12f) * 0.8f + Vector3.Up * 2f);
-			Banc.Noter($"coup sur {id} : {degats}");
-		}
-
-		public override void PostUpdateEverything()
-		{
-			if (Main.dedServ || !Actif)
-			{
-				if (_touches.Count > 0)
-					_touches.Clear();
-				return;
-			}
-			Shots tirs = Jeu.G.Shots;
-			for (int i = 0; i < tirs.Count; i++)
-			{
-				Shot t = tirs[i];
-				ShotKind k = tirs.KindAt(t.Kind);
-				if (k.Hostile || t.Damage <= 0)
-					continue;
-				Vector3 b = t.Position, a = b - t.Velocity / 60f, ab = b - a;
-				foreach (var (id, s) in NetGlue.Client.Others)
+				Protection.Brancher(typeof(VoxelGame), "RivalsStand", (Action<OrigDebout, VoxelGame>)((orig, g) =>
 				{
-					var milieu = new Vector3(s.X, s.Y + 0.95f, s.Z);
-					float u = ab.LengthSquared() < 1e-6f ? 1f : Math.Clamp(Vector3.Dot(milieu - a, ab) / ab.LengthSquared(), 0f, 1f);
-					Vector3 e = a + ab * u - milieu;
-					e.Y = Math.Max(0f, Math.Abs(e.Y) - 0.6f);
-					float r = 0.45f + Math.Max(k.Radius, 0.1f);
-					if (e.LengthSquared() < r * r && Factions.Ennemi(id))
-						Toucher(id, t.Serial, t.Damage, t.Velocity, t.Knockback, 60);
-				}
-			}
+					Player j = Main.LocalPlayer;
+					bool avant = j.hostile;
+					j.hostile = true;
+					try { orig(g); }
+					finally { j.hostile = avant; }
+				}));
 		}
 
-		public static void Subir(int par, int degats, Vector3 v)
+		public static bool Permis(int a, int b)
 		{
-			string qui = Main.player[par].name;
-			var raison = PlayerDeathReason.ByCustomReason(NetworkText.FromLiteral($"{Main.LocalPlayer.name} a été vaincu par {qui}."));
-			Jeu.Methode(typeof(VoxelGame), "ApplyPlayerHit", typeof(Player), typeof(int), typeof(Vector3), typeof(PlayerDeathReason), typeof(int), typeof(bool), typeof(bool))
-				.Invoke(Jeu.G, new object[] { Main.LocalPlayer, degats, v, raison, v.X < 0 ? -1 : 1, false, true });
-			Banc.Noter($"touche par {qui} : {degats}, vie {Main.LocalPlayer.statLife}");
+			if (a == b || a is < 0 or > 254 || b is < 0 or > 254) return false;
+			Player x = Main.player[a], y = Main.player[b];
+			if (x is not { active: true, dead: false, ghost: false } || y is not { active: true, dead: false, ghost: false }) return false;
+			if (Menage.Boss) return false; // un boss est là : tout le monde se bat contre lui
+			Faction f = Factions.DeJoueur(a);
+			if (f != null && f == Factions.DeJoueur(b)) return false;
+			return !Neutre(a) && !Neutre(b);
 		}
+
+		private static bool Neutre(int j)
+		{
+			Vector3? p = Main.dedServ ? Factions.PosServeur(j) : Jeu.PosDe(j);
+			return p is not { } q || Etat.Contient((int)MathF.Floor(q.X), (int)MathF.Floor(q.Z));
+		}
+
+		// Ancien message des coups de guerre : on le lit encore, pour ne rien décaler.
+		public static void Subir(int par, int degats, Vector3 v) { }
 	}
 }

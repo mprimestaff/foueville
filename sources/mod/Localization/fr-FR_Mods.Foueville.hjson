@@ -91,3 +91,115 @@ Configs: {
 		}
 	}
 }
+
+Sceaux: {
+	// Nom50: Sceau : Roi Slime
+	/* Aide50:
+		'''
+		Clic : appelle Roi Slime
+		Se fabrique dès que ce boss a été battu.
+		''' */
+	// Nom4: Sceau : Œil de Cthulhu
+	/* Aide4:
+		'''
+		Clic : appelle Œil de Cthulhu
+		Se fabrique dès que ce boss a été battu.
+		''' */
+	// Nom13: Sceau : Dévoreur de mondes
+	/* Aide13:
+		'''
+		Clic : appelle Dévoreur de mondes
+		Se fabrique dès que ce boss a été battu.
+		''' */
+	// Nom266: Sceau : Cerveau de Cthulhu
+	/* Aide266:
+		'''
+		Clic : appelle Cerveau de Cthulhu
+		Se fabrique dès que ce boss a été battu.
+		''' */
+	// Nom222: Sceau : Reine des abeilles
+	/* Aide222:
+		'''
+		Clic : appelle Reine des abeilles
+		Se fabrique dès que ce boss a été battu.
+		''' */
+	// Nom35: Sceau : Squeletron
+	/* Aide35:
+		'''
+		Clic : appelle Squeletron
+		Se fabrique dès que ce boss a été battu.
+		''' */
+	// Nom668: Sceau : Cerfclope
+	/* Aide668:
+		'''
+		Clic : appelle Cerfclope
+		Se fabrique dès que ce boss a été battu.
+		''' */
+	// Nom113: Sceau : Mur de chair
+	/* Aide113:
+		'''
+		Clic : appelle Mur de chair
+		Se fabrique dès que ce boss a été battu.
+		''' */
+	// Nom657: Sceau : Reine Slime
+	/* Aide657:
+		'''
+		Clic : appelle Reine Slime
+		Se fabrique dès que ce boss a été battu.
+		''' */
+	// Nom125: Sceau : Jumeaux
+	/* Aide125:
+		'''
+		Clic : appelle Jumeaux
+		Se fabrique dès que ce boss a été battu.
+		''' */
+	// Nom134: Sceau : Destructeur
+	/* Aide134:
+		'''
+		Clic : appelle Destructeur
+		Se fabrique dès que ce boss a été battu.
+		''' */
+	// Nom127: Sceau : Squeletron Prime
+	/* Aide127:
+		'''
+		Clic : appelle Squeletron Prime
+		Se fabrique dès que ce boss a été battu.
+		''' */
+	// Nom262: Sceau : Plantera
+	/* Aide262:
+		'''
+		Clic : appelle Plantera
+		Se fabrique dès que ce boss a été battu.
+		''' */
+	// Nom245: Sceau : Golem
+	/* Aide245:
+		'''
+		Clic : appelle Golem
+		Se fabrique dès que ce boss a été battu.
+		''' */
+	// Nom370: Sceau : Duc Carpe
+	/* Aide370:
+		'''
+		Clic : appelle Duc Carpe
+		Se fabrique dès que ce boss a été battu.
+		''' */
+	// Nom636: Sceau : Impératrice de la lumière
+	/* Aide636:
+		'''
+		Clic : appelle Impératrice de la lumière
+		Se fabrique dès que ce boss a été battu.
+		''' */
+	// Nom439: Sceau : Cultiste
+	/* Aide439:
+		'''
+		Clic : appelle Cultiste
+		Se fabrique dès que ce boss a été battu.
+		''' */
+	// Nom398: Sceau : Seigneur de la Lune
+	/* Aide398:
+		'''
+		Clic : appelle Seigneur de la Lune
+		Se fabrique dès que ce boss a été battu.
+		''' */
+	// Battu: Boss déjà battu
+}
