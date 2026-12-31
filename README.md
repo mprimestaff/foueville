@@ -6,7 +6,7 @@ Un SMP dans Terraria en 3D : village commun, factions, guerres annoncées, boss 
 
 1. Installe Terraria et tModLoader sur Steam.
 2. Télécharge [Foueville.exe](https://github.com/mprimestaff/foueville/raw/main/Foueville.exe) et ouvre-le.
-3. Ajoute le mod 3D Terraria dans l'onglet Mods. Il n'est pas fourni ici.
+3. Clique sur Jouer : le launcher télécharge tous les mods. HD Reshade demande un bon PC, tu peux le couper dans l'onglet Mods.
 
 ## Mettre à jour le serveur ou les mods
 
