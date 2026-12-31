@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework><OutputType>WinExe</OutputType><AssemblyName>Foueville</AssemblyName>
-    <Version>1.2.0</Version><ApplicationIcon>foueville.ico</ApplicationIcon><Product>Foueville</Product><DebugType>none</DebugType><ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>1.2.1</Version><ApplicationIcon>foueville.ico</ApplicationIcon><Product>Foueville</Product><DebugType>none</DebugType><ApplicationManifest>app.manifest</ApplicationManifest>
     <InvariantGlobalization>true</InvariantGlobalization><SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
     <PublishSingleFile>true</PublishSingleFile><SelfContained>true</SelfContained><EnableCompressionInSingleFile>true</EnableCompressionInSingleFile><IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems><AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
@@ -10,6 +10,6 @@
     <Compile Include="Noyau.cs;Fenetre.cs;Intro.cs;Program.cs" />
     <PackageReference Include="Avalonia.Desktop" Version="11.2.3" /><PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.3" />
     <AvaloniaResource Include="res/*.ttf" />
-    <EmbeddedResource Include="res/*.json;res/*.txt;res/*.png;res/*.mp3;res/*.tmod" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="res/*.json;res/*.txt;res/*.png;res/*.pcm;res/*.tmod" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

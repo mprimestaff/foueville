@@ -45,6 +45,8 @@ namespace FouevilleLauncher
 			Base = dossierBase ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "My Games", "Terraria", "tModLoader");
 			Instance = Path.Combine(Base, "FouevilleJeu");
 			Directory.CreateDirectory(Path.Combine(Instance, "Mods"));
+			_journal = Path.Combine(Instance, "launcher-journal.txt");
+			try { File.WriteAllText(_journal, $"Launcher {VersionLauncher}\n"); } catch (Exception) { }
 			try { if (File.Exists(FichierOptions)) Options = JsonSerializer.Deserialize<Options>(File.ReadAllText(FichierOptions)) ?? new(); } catch (JsonException) { }
 			Jeu = jeu ?? TrouverJeu();
 			Lire(Encoding.UTF8.GetString(Ressource("foueville.json")));
@@ -55,6 +57,10 @@ namespace FouevilleLauncher
 		private string Copie => Path.Combine(Instance, "foueville.json");
 		public string Mods => Path.Combine(Instance, "Mods");
 		public void Garder() => File.WriteAllText(FichierOptions, JsonSerializer.Serialize(Options));
+
+		// Petit journal pour le dépannage ; il repart de zéro à chaque ouverture.
+		private static string _journal;
+		public static void Noter(string t) { try { if (_journal != null) File.AppendAllText(_journal, $"[{DateTime.Now:HH:mm:ss}] {t}\n"); } catch (Exception) { } }
 
 		public static byte[] Ressource(string nom)
 		{

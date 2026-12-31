@@ -60,8 +60,8 @@
     }
   ],
   "launcher": {
-    "version": "1.2.0",
-    "url": "https://raw.githubusercontent.com/mprimestaff/foueville/c63bbd2fb37811fe3d678a2cfa96d78321a107ed/Foueville.exe",
-    "sha256": "d41a7af36aeac6ee3867c21c8df3ea8460a2b1fffd5b7b9fc44ae8f99033533e"
+    "version": "1.2.1",
+    "url": "https://raw.githubusercontent.com/mprimestaff/foueville/main/Foueville.exe",
+    "sha256": "868cd655539e68c8c933c1f61ac5b2197d7ca389bec8b693aa22d81c7cd567b6"
   }
 }

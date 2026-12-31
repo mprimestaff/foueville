@@ -345,31 +345,62 @@ namespace FouevilleLauncher
 		}
 	}
 
-	// Le son passe par Windows directement : aucune bibliothèque en plus.
+	// Le son part directement à la carte son (48 kHz, stéréo, 16 bits) : ni décodeur ni bibliothèque en plus.
 	internal static class Son
 	{
-		[DllImport("winmm.dll", CharSet = CharSet.Unicode)] private static extern int mciSendStringW(string ordre, System.Text.StringBuilder retour, int taille, IntPtr fenetre);
-		private static void Dire(string o)
-		{
-			if (!OperatingSystem.IsWindows()) return;
-			try { mciSendStringW(o, null, 0, IntPtr.Zero); } catch (Exception) { }
-		}
+		[StructLayout(LayoutKind.Sequential, Pack = 1)] private struct Format { public ushort Genre, Voies; public uint Freq, Debit; public ushort Bloc, Bits, Extra; }
+		[StructLayout(LayoutKind.Sequential)] private struct Tete { public IntPtr Donnees; public uint Taille, Lus; public IntPtr Libre; public uint Drapeaux, Boucles; public IntPtr Suite, Reserve; }
+		[StructLayout(LayoutKind.Sequential)] private struct Temps { public uint Genre, V1, V2; }
+		[DllImport("winmm.dll")] private static extern int waveOutOpen(out IntPtr h, IntPtr sortie, ref Format f, IntPtr rappel, IntPtr instance, uint mode);
+		[DllImport("winmm.dll")] private static extern int waveOutPrepareHeader(IntPtr h, IntPtr t, int taille);
+		[DllImport("winmm.dll")] private static extern int waveOutWrite(IntPtr h, IntPtr t, int taille);
+		[DllImport("winmm.dll")] private static extern int waveOutPause(IntPtr h);
+		[DllImport("winmm.dll")] private static extern int waveOutRestart(IntPtr h);
+		[DllImport("winmm.dll")] private static extern int waveOutReset(IntPtr h);
+		[DllImport("winmm.dll")] private static extern int waveOutClose(IntPtr h);
+		[DllImport("winmm.dll")] private static extern int waveOutGetPosition(IntPtr h, ref Temps t, int taille);
+
+		private static IntPtr _h, _donnees, _tete;
+
 		public static void Jouer()
 		{
 			if (!OperatingSystem.IsWindows()) return;
 			try
 			{
-				string f = Path.Combine(Path.GetTempPath(), "foueville-intro.mp3");
-				byte[] d = Noyau.Ressource("intro.mp3");
-				if (!File.Exists(f) || new FileInfo(f).Length != d.Length) File.WriteAllBytes(f, d);
 				Couper();
-				Dire($"open \"{f}\" type mpegvideo alias minicorp");
-				Dire("play minicorp");
+				var f = new Format { Genre = 1, Voies = 2, Freq = 48000, Debit = 192000, Bloc = 4, Bits = 16 };
+				int r = waveOutOpen(out _h, new IntPtr(-1), ref f, IntPtr.Zero, IntPtr.Zero, 0);
+				if (r != 0) { _h = IntPtr.Zero; Noyau.Noter("son : sortie audio refusée, code " + r); return; }
+				byte[] d = Noyau.Ressource("intro.pcm");
+				int n = Marshal.SizeOf<Tete>();
+				if (_donnees == IntPtr.Zero)
+				{
+					_donnees = Marshal.AllocHGlobal(d.Length);
+					Marshal.Copy(d, 0, _donnees, d.Length);
+					_tete = Marshal.AllocHGlobal(n);
+				}
+				Marshal.StructureToPtr(new Tete { Donnees = _donnees, Taille = (uint)d.Length }, _tete, false);
+				int a = waveOutPrepareHeader(_h, _tete, n), b = waveOutWrite(_h, _tete, n);
+				Noyau.Noter($"son : ouvert, préparé {a}, envoyé {b}");
+				DispatcherTimer.RunOnce(() =>
+				{
+					if (_h == IntPtr.Zero) return;
+					var t = new Temps { Genre = 4 };
+					waveOutGetPosition(_h, ref t, Marshal.SizeOf<Temps>());
+					Noyau.Noter($"son : {t.V1 / (t.Genre == 4 ? 192000.0 : 48000.0):0.00} s jouées au bout de 2 s");
+				}, TimeSpan.FromSeconds(2));
 			}
-			catch (Exception) { }
+			catch (Exception e) { Noyau.Noter("son : " + e.Message); }
 		}
-		public static void Pause() => Dire("pause minicorp");
-		public static void Reprendre() => Dire("play minicorp");
-		public static void Couper() => Dire("close minicorp");
+
+		public static void Pause() { if (_h != IntPtr.Zero) waveOutPause(_h); }
+		public static void Reprendre() { if (_h != IntPtr.Zero) waveOutRestart(_h); }
+		public static void Couper()
+		{
+			if (_h == IntPtr.Zero) return;
+			waveOutReset(_h);
+			waveOutClose(_h);
+			_h = IntPtr.Zero;
+		}
 	}
 }

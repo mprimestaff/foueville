@@ -121,8 +121,8 @@ namespace FouevilleLauncher
 				Process.Start(new ProcessStartInfo(exe, "--maj") { UseShellExecute = false });
 				Close();
 			}
-			catch (UnauthorizedAccessException) { _majBarre.IsVisible = false; _majTexte.Text = "Mise à jour impossible dans ce dossier. Déplace Foueville.exe sur le bureau."; }
-			catch (Exception e) { _majBarre.IsVisible = false; _majTexte.Text = e is InvalidDataException or IOException ? e.Message : "Mise à jour remise à la prochaine ouverture."; }
+			catch (UnauthorizedAccessException e) { Noyau.Noter("maj : " + e.Message); _majBarre.IsVisible = false; _majTexte.Text = "Mise à jour impossible dans ce dossier. Déplace Foueville.exe sur le bureau."; }
+			catch (Exception e) { Noyau.Noter("maj : " + e); _majBarre.IsVisible = false; _majTexte.Text = e is InvalidDataException or IOException ? e.Message : "Mise à jour remise à la prochaine ouverture."; }
 		}
 
 		private void Avancer(int p) { _majTexte.Text = $"Mise à jour du launcher : {p} %"; _majBarre.Part = p / 100f; }
