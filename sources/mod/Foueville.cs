@@ -25,6 +25,8 @@ namespace Foueville
 				case 10: Admin.Recevoir(r, de); break;
 				case 12: Factions.RecevoirInvitation(r); break;
 				case 11: Prive.Recevoir(r, de); break;
+				case 15: Renfort.Recevoir(r); break;
+				case 14: Sceaux.Recevoir(r, de); break;
 				case 13: Village.Recevoir(r, de); break;
 				case 9: Skins.Recevoir(r, de); break;
 			}

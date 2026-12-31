@@ -14,6 +14,7 @@ using Terraria.Localization;
 using Terraria.ModLoader;
 using TerraVoxel.Core;
 using TerraVoxel.Net;
+using TerraVoxel.Physics;
 using TerraVoxel.Net.Game;
 
 namespace Foueville
@@ -38,11 +39,6 @@ namespace Foueville
 		private static Vector3 _glace;
 
 		private static readonly Color Bleu = new(43, 55, 120), Vert = new(44, 122, 60), Rouge = new(150, 48, 52), Pale = new(211, 218, 255), Actif = new(86, 104, 190);
-		private static readonly (string Nom, int Id)[] Bosses =
-		{
-			("Roi Slime", 50), ("Œil de Cthulhu", 4), ("Dévoreur de mondes", 13), ("Cerveau", 266), ("Reine des abeilles", 222), ("Squeletron", 35), ("Cerfclope", 668),
-			("Reine Slime", 657), ("Jumeaux", 125), ("Destructeur", 134), ("Squeletron Prime", 127), ("Plantera", 262), ("Golem", 245), ("Duc Carpe", 370), ("Cultiste", 439), ("Seigneur de la Lune", 398)
-		};
 
 		public override void Load()
 		{
@@ -137,7 +133,7 @@ namespace Foueville
 		}
 
 		// Le boss naît sur le serveur : tout le monde le voit et le combat, et sa défaite compte pour le village.
-		private static bool Appeler(int qui, int id)
+		internal static bool Appeler(int qui, int id)
 		{
 			if (Main.netMode != NetmodeID.Server)
 				return (bool)Jeu.Methode(typeof(VoxelGame), "SummonBoss", typeof(int), typeof(Vector3?)).Invoke(Jeu.G, new object[] { id, null });
@@ -149,7 +145,9 @@ namespace Foueville
 			{
 				int sorte = Sorte(id);
 				Vector3 pieds = yeux.Feet;
-				if (!m.Mobs.FindSpawnSpot(yeux.World, pieds, Vector3.UnitX, m.Mobs.KindAt(sorte), out Vector3 la))
+				Vector3 la;
+				if (id == NPCID.WallofFlesh) la = WallFight.Start(pieds, m.Mobs.Players);
+				else if (!m.Mobs.FindSpawnSpot(yeux.World, pieds, Vector3.UnitX, m.Mobs.KindAt(sorte), out la))
 					la = m.Mobs.BossBehind(yeux.World, pieds, Vector3.UnitX, m.Mobs.KindAt(sorte));
 				Vector3 second = new(2f * pieds.X - la.X, la.Y + 4f, 2f * pieds.Z - la.Z);
 				if (Vector3.DistanceSquared(second, la) < 32f) second.X += 10f;
@@ -326,19 +324,13 @@ namespace Foueville
 			Dessin.Texte(sb, ouvert ? "Faire apparaître près de toi" : "Ouvre l'event pour les faire apparaître.", z.X, y, Jeu.Or);
 			y += 32;
 			int w = (z.Width - 20) / 3;
-			for (int i = 0; i < Bosses.Length; i++)
-				if (B(sb, z.X + i % 3 * (w + 10), y + i / 3 * 50, w, Bosses[i].Nom, ouvert ? Bleu : new Color(36, 42, 74)) && ouvert)
+			for (int i = 0; i < Sceaux.Tous.Length; i++)
+				if (B(sb, z.X + i % 3 * (w + 10), y + i / 3 * 50, w, Sceaux.Tous[i].Nom, ouvert ? Bleu : new Color(36, 42, 74)) && ouvert)
 				{
-					// Hors de chez eux, certains boss s'enfuient aussitôt ou deviennent presque invincibles.
-					var (biomes, ou) = Bosses[i].Id switch { 13 => (new byte[] { 4, 5 }, "la corruption"), 266 => (new byte[] { 5 }, "le carmin"), 222 or 262 => (new byte[] { 3 }, "la jungle"), _ => (null, "") };
-					var chez = Jeu.Methode(typeof(TerraVoxel.Physics.Mobs), "InLand", typeof(TerraVoxel.World.VoxelWorld), typeof(Vector3), typeof(byte));
-					if (biomes != null && !Array.Exists(biomes, b => (bool)chez.Invoke(null, new object[] { Jeu.G.World, Jeu.Pos, b })))
-					{
-						Jeu.Dire($"{Bosses[i].Nom} : va dans {ou} pour l'appeler, sinon il s'enfuit.", Jeu.Rouge);
-						continue;
-					}
+					string non = Sceaux.Refus(Sceaux.Tous[i].Id, Jeu.G.World, Jeu.Pos);
+					if (non != null) { Jeu.Dire($"{Sceaux.Tous[i].Nom} : {non}", Jeu.Rouge); continue; }
 					Fenetres.Ouvrir(Fenetres.Sorte.Admin);
-					Demander(Acte.Boss, nombre: Bosses[i].Id);
+					Demander(Acte.Boss, nombre: Sceaux.Tous[i].Id);
 				}
 		}
 

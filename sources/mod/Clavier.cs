@@ -17,7 +17,7 @@ namespace Foueville
 	// Une touche que le joueur a changée lui-même n'est jamais remplacée.
 	public class Clavier : ModSystem
 	{
-		private class Memoire { public string plan { get; set; } = ""; public Dictionary<string, string> posees { get; set; } = new(); }
+		private class Memoire { public string plan { get; set; } = ""; public string choix { get; set; } = ""; public Dictionary<string, string> posees { get; set; } = new(); }
 
 		// Ces commandes tiennent à une place sur le clavier (nommée comme sur un QWERTY), les autres à la lettre écrite dessus.
 		private static readonly Dictionary<string, Keys> Places = new() { ["Up"] = Keys.W, ["Left"] = Keys.A, ["Down"] = Keys.S, ["Right"] = Keys.D, ["Throw"] = Keys.Q };
@@ -45,7 +45,7 @@ namespace Foueville
 			if (_annonce != null && Jeu.Pret) { Jeu.Dire(_annonce, Jeu.Or); _annonce = null; }
 			if (--_attente > 0 || PlayerInput.CurrentProfile == null || !string.IsNullOrEmpty(PlayerInput.ListeningTrigger)) return;
 			_attente = 60;
-			if (Reglages.Moi == null || !Reglages.Moi.ClavierAuto) return;
+			if (Reglages.Moi == null || !Reglages.Moi.ClavierAuto && !_force) return;
 			try { Suivre(); }
 			catch (Exception e) { _attente = int.MaxValue; ModContent.GetInstance<Foueville>().Logger.Warn("Clavier : " + e); }
 		}
@@ -55,6 +55,22 @@ namespace Foueville
 		{
 			Keys k = Essai != null ? Essai(place) : Keyboard.GetKeyFromScancodeEXT(place);
 			return k == Keys.None ? place : k;
+		}
+
+		// Les touches de déplacement : la place sur le clavier, ou ce que le joueur a choisi dans le menu.
+		private static Keys Pas(Keys place) => _m?.choix switch
+		{
+			"WASD" => place,
+			"ZQSD" => place switch { Keys.W => Keys.Z, Keys.A => Keys.Q, Keys.Q => Keys.A, _ => place },
+			_ => Ici(place)
+		};
+
+		public static string Choix => _m?.choix ?? "";
+		private static bool _force;
+		public static void Choisir(string choix)
+		{
+			_m ??= new Memoire();
+			(_m.choix, _m.plan, _force, _attente) = (choix, "", true, 0);
 		}
 
 		// Le moteur ignore les lettres qu'il ne connaît pas (é, ù, cyrillique...). On leur donne le nom de leur place, sinon la touche est morte.
@@ -96,7 +112,7 @@ namespace Foueville
 			};
 			var jeu = PlayerInput.CurrentProfile.InputModes[InputMode.Keyboard].KeyStatus;
 			var menus = PlayerInput.CurrentProfile.InputModes[InputMode.KeyboardUI].KeyStatus;
-			bool remis = Remis(jeu, "Z", "Q", "A") && Ici(Keys.W) != Keys.Z || Remis(jeu, "W", "A", "T");
+			bool remis = Remis(jeu, "Z", "Q", "A") && Pas(Keys.W) != Keys.Z || Remis(jeu, "W", "A", "T");
 			bool neuves = Naitre(jeu);
 			if (plan == _m.plan && !remis)
 			{
@@ -109,14 +125,15 @@ namespace Foueville
 			bool change = false;
 			foreach (var (nom, place) in Places)
 			{
-				change |= Poser(jeu, nom, nom, Ici(place).ToString(), Usine[nom], remis);
-				if (nom != "Throw") Poser(menus, nom, "menus/" + nom, Ici(place).ToString(), Usine[nom], remis);
+				change |= Poser(jeu, nom, nom, Pas(place).ToString(), Usine[nom], remis);
+				if (nom != "Throw") Poser(menus, nom, "menus/" + nom, Pas(place).ToString(), Usine[nom], remis);
 			}
 			foreach (var (nom, lettre) in Lettres)
 				change |= Poser(jeu, nom, nom, (parLettre ? lettre : Ici(lettre)).ToString(), new[] { lettre.ToString() }, false);
 			_m.plan = plan;
+			_force = false;
 			Garder();
-			if (change) _annonce = $"Clavier {Nom} : {Avancer} pour avancer.";
+			if (change) _annonce = $"Clavier {Nom} : {Avancer} pour avancer. Ça ne va pas ? Menu {Touche("Foueville/MenuJeu")}, onglet Aide.";
 		}
 
 		private static void Garder()
@@ -150,6 +167,7 @@ namespace Foueville
 			if (!t.TryGetValue(nom, out var l)) return false;
 			bool connue = _m.posees.TryGetValue(cle, out string avant) && !remis;
 			int i = connue ? l.IndexOf(avant) : l.FindIndex(usine.Contains);
+			if (i < 0 && _force && Places.ContainsKey(nom)) { l.Insert(0, voulue); _m.posees[cle] = voulue; return true; }
 			if (i < 0) { _m.posees[cle] = ""; return false; } // choisie par le joueur
 			_m.posees[cle] = voulue;
 			if (l[i] == voulue) return false;

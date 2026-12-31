@@ -196,6 +196,12 @@ namespace Foueville
 				Dessin.Texte(sb, l[i].Item1, r.Center.X, r.Y + 2, Jeu.Or, 0.82f, 0.5f);
 				Dessin.Texte(sb, l[i].Item2, r.Right + 16, r.Y + 1, null, 0.9f);
 			}
+			// Touches de déplacement, pour ceux dont le clavier n'est pas reconnu.
+			int cx = z.Right - 190;
+			Dessin.Texte(sb, "Se déplacer avec", cx, z.Y + 1, Jeu.Or, 0.95f);
+			var choix = new[] { ("", "Automatique"), ("ZQSD", "ZQSD"), ("WASD", "WASD") };
+			for (int i = 0; i < 3; i++)
+				if (B(sb, cx, z.Y + 28 + i * 46, 190, choix[i].Item2, Clavier.Choix == choix[i].Item1 ? Vert : Bleu)) Clavier.Choisir(choix[i].Item1);
 			if (B(sb, z.X, z.Bottom - 42, 340, "Skin d'un compte Minecraft", Bleu))
 				Saisie.Demander("Skin Minecraft", "Le pseudo du compte Minecraft. Tu peux aussi glisser l'image du skin sur le jeu.", 16, CmdSkin.Chercher);
 			if (Skins.AUnSkin(Main.myPlayer) && Dessin.BoutonSur(sb, new Rectangle(z.X + 352, z.Bottom - 42, 240, 40), "Enlever mon skin", Rouge, "skin")) Skins.Changer(null);

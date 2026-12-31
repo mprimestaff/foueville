@@ -25,33 +25,50 @@ namespace Foueville
 		{
 			Protection.Brancher(typeof(Mobs), "SpawnEncounter", Rencontre, typeof(int), typeof(Vector3), typeof(int), typeof(Vector3));
 			Protection.Brancher(typeof(Mobs), "Spawn", Spawn, typeof(int), typeof(Vector3));
-			// 3D Terraria oublie de noter la défaite du Cerfclope sur un serveur.
+			// 3D Terraria oublie de noter la défaite du Cerfclope et de l'Impératrice.
 			Protection.Brancher(typeof(TerraVoxel.Core.VoxelGame), "MarkDefeat", (Func<Func<int, bool>, int, bool>)((orig, id) =>
 			{
-				if (id != NPCID.Deerclops) return orig(id);
-				NPC.downedDeerclops = true;
+				if (id == NPCID.HallowBoss) NPC.downedEmpressOfLight = true;
+				else if (id == NPCID.Deerclops) NPC.downedDeerclops = true;
+				else return orig(id);
 				return true;
 			}), typeof(int));
 		}
 
-		private static bool Bloque(Mobs m, int sorte) => Ferme && sorte >= 0 && Boss.Contains(m.KindAt(sorte).Id);
+		// Un boss déjà battu pendant un event est libre : chacun peut le rappeler quand il veut.
+		private static bool Bloque(Mobs m, int sorte)
+		{
+			if (!Ferme || sorte < 0) return false;
+			int id = m.KindAt(sorte).Id;
+			return Boss.Contains(id) && !Sceaux.Battu(id);
+		}
 
 		private static bool Rencontre(OrigRencontre orig, Mobs m, int sorte, Vector3 la, int second, Vector3 a)
 		{
 			if (!Bloque(m, sorte))
+			{
+				if (sorte >= 0 && Boss.Contains(m.KindAt(sorte).Id)) Renfort.Preparer(m, la);
 				return orig(m, sorte, la, second, a);
+			}
 			Prevenir();
 			return false;
 		}
 
-		private static Mob Spawn(OrigSpawn orig, Mobs m, int sorte, Vector3 pieds) => Bloque(m, sorte) ? null : orig(m, sorte, pieds);
+		private static Mob Spawn(OrigSpawn orig, Mobs m, int sorte, Vector3 pieds) => Bloque(m, sorte) ? null : orig(Seul(m, sorte, pieds), sorte, pieds);
+
+		// Un boss venu tout seul (Reine des abeilles d'une larve, Roi Slime d'une pluie...) se renforce aussi.
+		private static Mobs Seul(Mobs m, int sorte, Vector3 pieds)
+		{
+			if (sorte >= 0 && m.BossAbout == 0 && m.KindAt(sorte).Id is int id && id != 126 && Boss.Contains(id)) Renfort.Preparer(m, pieds);
+			return m;
+		}
 
 		public static void Prevenir()
 		{
 			if (Main.dedServ || _dernier != 0 && Main.GameUpdateCount - _dernier < 180)
 				return;
 			_dernier = Main.GameUpdateCount;
-			Jeu.Dire("Les boss n'apparaissent que pendant les events.", Jeu.Or);
+			Jeu.Dire("Ce boss n'a pas encore été battu : il n'apparaît que pendant les events.", Jeu.Or);
 		}
 
 		public override void ClearWorld() => _pret = false;
@@ -82,7 +99,7 @@ namespace Foueville
 	{
 		public override bool CanUseItem(Item item, Player player)
 		{
-			if (BossEvent.Ferme && item.type < ItemID.Count && ItemID.Sets.SortingPriorityBossSpawns[item.type] >= 0 && item.type != ItemID.LifeCrystal && item.type != ItemID.ManaCrystal && item.consumable | item.useStyle == ItemUseStyleID.HoldUp && EstAppel(item.type))
+			if (BossEvent.Ferme && !Sceaux.Battu(Appelle(item.type)) && item.type < ItemID.Count && ItemID.Sets.SortingPriorityBossSpawns[item.type] >= 0 && item.type != ItemID.LifeCrystal && item.type != ItemID.ManaCrystal && item.consumable | item.useStyle == ItemUseStyleID.HoldUp && EstAppel(item.type))
 			{
 				if (player.whoAmI == Main.myPlayer)
 					BossEvent.Prevenir();
@@ -91,6 +108,11 @@ namespace Foueville
 			return true;
 		}
 
+		private static int Appelle(int t) => t switch
+		{
+			ItemID.SlimeCrown => 50, ItemID.SuspiciousLookingEye => 4, ItemID.WormFood => 13, ItemID.BloodySpine => 266, ItemID.Abeemination => 222, ItemID.DeerThing => 668, ItemID.QueenSlimeCrystal => 657,
+			ItemID.MechanicalEye => 125, ItemID.MechanicalWorm => 134, ItemID.MechanicalSkull => 127, ItemID.CelestialSigil => 398, ItemID.LihzahrdPowerCell => 245, _ => 0
+		};
 		private static bool EstAppel(int t) => t is ItemID.SlimeCrown or ItemID.SuspiciousLookingEye or ItemID.WormFood or ItemID.BloodySpine or ItemID.Abeemination
 			or ItemID.DeerThing or ItemID.QueenSlimeCrystal or ItemID.MechanicalEye or ItemID.MechanicalWorm or ItemID.MechanicalSkull or ItemID.CelestialSigil or ItemID.LihzahrdPowerCell;
 	}

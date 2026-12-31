@@ -53,6 +53,7 @@ namespace Foueville
 			Protection.Brancher(typeof(HeldItemPose), "ForItem", (HookPrise)((OrigPrise orig, int o, HeldHold tenue, in HeldMotion m) =>
 			{
 				Matrix p = orig(o, tenue, in m);
+				if (o >= ItemID.Count && ItemLoader.GetItem(o) is Sceau) return Matrix.CreateScale(0.5f) * p; // un sceau tient dans la main
 				if (o is not (ItemID.Umbrella or ItemID.TragicUmbrella)) return p;
 				Vector3 main = new(0f, -27f * HeldItemPose.PixelSize(54), 0f);
 				return Matrix.CreateTranslation(-main) * Matrix.CreateScale(0.6f) * Matrix.CreateTranslation(main) * p;

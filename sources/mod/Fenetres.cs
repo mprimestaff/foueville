@@ -43,6 +43,12 @@ namespace Foueville
 			if (Main.dedServ)
 				return;
 			// Tout menu ouvert libère la souris. On passe par deux grosses fonctions du jeu : les petites peuvent être recopiées par le compilateur, et le branchement n'y sert alors à rien.
+			// La touche Alt libérait la souris jusqu'au prochain appui : chaque Alt+Tab la laissait coincée. Elle ne fait plus rien.
+			Protection.Brancher(typeof(TerraVoxel.Physics.CursorRules), "Key", (Func<Func<TerraVoxel.Physics.CursorRules, bool, bool, bool, uint, bool>, TerraVoxel.Physics.CursorRules, bool, bool, bool, uint, bool>)((orig, c, a, b, d, t) =>
+			{
+				if (c.FreedByKey) c.Toggle();
+				return false;
+			}), typeof(bool), typeof(bool), typeof(bool), typeof(uint));
 			Protection.Brancher(typeof(VoxelGame), "IsInterfaceOpen", (Func<Func<bool>, bool>)(orig => Menu || orig()));
 			Protection.Brancher(typeof(VoxelGame), "MoveKeysFree", (Func<Func<bool>, bool>)(orig => Ouverte != Sorte.Carte && orig()));
 			Protection.Brancher(typeof(VoxelGame), "ReadControls", Commandes, typeof(GraphicsDevice), typeof(bool), typeof(bool), typeof(TriggersSet), typeof(float).MakeByRefType(), typeof(float).MakeByRefType(), typeof(bool).MakeByRefType(), typeof(bool).MakeByRefType());

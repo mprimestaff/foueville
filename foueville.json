@@ -1,5 +1,5 @@
 {
-  "version": "2.7",
+  "version": "2.8",
   "serveur": {
     "nom": "Foueville",
     "adresse": "",
@@ -12,9 +12,9 @@
       "titre": "Foueville",
       "texte": "Village, factions, guerres, carte et menus.",
       "requis": true,
-      "version": "2.7",
+      "version": "2.8",
       "url": "https://raw.githubusercontent.com/mprimestaff/foueville/main/mods/Foueville.tmod",
-      "sha256": "e7675603c23e1bd5d34dec7185605af39334d222d9ce8e3a50e50270a0a80065"
+      "sha256": "5b5e1113219e86c402291cb2dc36f3e1660662b937a9b45a1f1f5ea39798c851"
     },
     {
       "nom": "TerraVoxel",
@@ -47,16 +47,16 @@
   ],
   "nouvelles": [
     {
-      "titre": "Crafts réparés",
-      "texte": "Tous les ateliers se posent, et le livre de recettes marche même avec un objet en main."
+      "titre": "Tous les boss, et plus forts",
+      "texte": "L'Impératrice de la lumière a enfin son combat. Les boss se renforcent selon le nombre de joueurs, jusqu'à de vrais combats à dix."
     },
     {
-      "titre": "Boss testés un par un",
-      "texte": "17 boss battus en test. Ceux qu'un admin appelle sont visibles par tout le monde."
+      "titre": "Rappelle les boss battus",
+      "texte": "Dès qu'un boss a été battu en event, tout le monde peut fabriquer son sceau et l'appeler."
     },
     {
-      "titre": "Le village grandit en ligne",
-      "texte": "La maison gagnée après un boss se construit aussi sur le serveur."
+      "titre": "Clavier et souris",
+      "texte": "Choix ZQSD ou WASD dans le menu P, onglet Aide. La touche Alt ne bloque plus la souris."
     }
   ]
 }
