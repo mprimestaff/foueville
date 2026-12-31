@@ -80,6 +80,7 @@ namespace Foueville
 			_centre = _but = Jeu.Pos;
 			_base = int.MinValue;
 			_tient = false;
+			(Terrains, _attendre) = (false, true);
 			(_mx, _my) = (Main.mouseX, Main.mouseY);
 		}
 
@@ -119,7 +120,11 @@ namespace Foueville
 					_lacetV += dx * 0.006f;
 					_tangageV = Math.Clamp(_tangageV + dy * 0.005f, 0.5f, 1.5f);
 				}
+				if (gauche && !_tient) _bouge = 0f;
+				if (gauche) _bouge += Math.Abs(dx) + Math.Abs(dy);
+				if (!gauche && _tient && _bouge < 8f && !_surBouton && !_attendre) Cliquer(); // un clic, pas un glissement
 				_tient = gauche;
+				if (!gauche) _attendre = false;
 				KeyboardState c = Keyboard.GetState();
 				TriggersSet t = PlayerInput.Triggers.Current;
 				float ax = (t.Right || c.IsKeyDown(Keys.Right) ? 1 : 0) - (t.Left || c.IsKeyDown(Keys.Left) ? 1 : 0), az = (t.Up || c.IsKeyDown(Keys.Up) ? 1 : 0) - (t.Down || c.IsKeyDown(Keys.Down) ? 1 : 0);
@@ -136,6 +141,148 @@ namespace Foueville
 				_distanceV = d;
 				PlayerInput.ScrollWheelDelta = 0;
 			}
+		}
+
+		// ---- Prendre et rendre des terrains, pour le chef de la faction ----
+
+		public static bool Terrains;
+		private static float _bouge;
+		private static bool _attendre; // le clic qui a ouvert la carte ne doit pas y prendre un terrain
+		private static bool _surBouton;
+		private static (int cx, int cz)? _case;
+		private static (int, int)? _aRendre;
+		private static uint _quandRendre;
+		public static Point? Essai; // le banc d'essai vise un point de l'écran
+		private static Faction Chefferie => Factions.Mienne is { } f && f.Chef == Identite.Moi ? f : null;
+
+		public static void Cliquer()
+		{
+			if (!Terrains || _case is not { } c || Chefferie is not { } f) return;
+			if (f.Terres.Contains(Factions.Cle(c.cx, c.cz)))
+			{
+				if (_aRendre != c || Main.GameUpdateCount - _quandRendre > 180) { (_aRendre, _quandRendre) = (c, Main.GameUpdateCount); return; }
+				_aRendre = null;
+				Factions.Demander("unclaim", $"{c.cx} {c.cz}");
+			}
+			else if (Factions.Refus(f, c.cx, c.cz) is { } non) Jeu.Dire(non, Jeu.Rouge);
+			else Factions.Demander("claim", $"{c.cx} {c.cz}");
+			Terraria.Audio.SoundEngine.PlaySound(Terraria.ID.SoundID.MenuTick);
+		}
+
+		// La case de 16 blocs sous un pixel : on descend le long du regard jusqu'au vrai relief.
+		private static (int, int)? CaseSous(float mx, float my)
+		{
+			var v = new Viewport(0, 0, Main.screenWidth, Main.screenHeight);
+			Vector3 a = v.Unproject(new Vector3(mx, my, 0f), _proj, _vue, Matrix.Identity), d = Vector3.Normalize(v.Unproject(new Vector3(mx, my, 1f), _proj, _vue, Matrix.Identity) - a);
+			if (d.Y > -0.02f) return null;
+			float t = MathF.Max(0f, (_base0 + 60 - a.Y) / d.Y);
+			for (int i = 0; i < 900; i++, t += 1f)
+			{
+				Vector3 p = a + d * t;
+				int x = (int)MathF.Floor(p.X), z = (int)MathF.Floor(p.Z);
+				if (_memoire.TryCell(x, z, out int _, out int h, out int e) && h < _base0 + 60 && p.Y <= h + e + 1) return (x >> 4, z >> 4);
+				if (p.Y < _base0 - 40) return null;
+			}
+			return null;
+		}
+
+		// Hauteur du sol, sans les arbres : la médiane de quelques points autour.
+		private static readonly float[] _sols = new float[5];
+		private static float Relief(int x, int z)
+		{
+			int n = 0;
+			foreach (var (dx, dz) in new[] { (0, 0), (4, 0), (-4, 0), (0, 4), (0, -4) })
+				if (_memoire.TryCell(x + dx, z + dz, out int b, out int h, out int e) && !Arbre(b) && h < _base0 + 60 && h > _base0 - 30) _sols[n++] = h + e + 1.2f;
+			if (n == 0) return _centre.Y + 1f;
+			Array.Sort(_sols, 0, n);
+			return _sols[n / 2];
+		}
+
+		// Voile de couleur sur une case, en bandes qui suivent le terrain.
+		private static void Voile(SpriteBatch sb, int cx, int cz, Color c)
+		{
+			Vector2? E(int x, int z)
+			{
+				Vector4 q = Vector4.Transform(new Vector4(x, Relief(x, z), z, 1f), _vue * _proj);
+				return q.W < 1f ? null : new Vector2((q.X / q.W * 0.5f + 0.5f) * Main.screenWidth, (0.5f - q.Y / q.W * 0.5f) * Main.screenHeight);
+			}
+			int x0 = cx * 16, z0 = cz * 16;
+			if (E(x0, z0) is not { } a || E(x0 + 16, z0) is not { } b || E(x0, z0 + 16) is not { } d || E(x0 + 16, z0 + 16) is not { } e) return;
+			const int bandes = 24;
+			for (int i = 0; i < bandes; i++)
+			{
+				float t = (i + 0.5f) / bandes;
+				Vector2 g = Vector2.Lerp(a, d, t), h = Vector2.Lerp(b, e, t), s = h - g, pas = (d - a + e - b) / (2f * bandes);
+				if (s.LengthSquared() < 1f) continue;
+				Trait(sb, g, h, c, Math.Abs(s.X * pas.Y - s.Y * pas.X) / s.Length());
+			}
+		}
+
+		private static void Trait(SpriteBatch sb, Vector2 a, Vector2 b, Color c, float l)
+		{
+			Vector2 d = b - a;
+			sb.Draw(Terraria.GameContent.TextureAssets.MagicPixel.Value, a, new Rectangle(0, 0, 1, 1), c, MathF.Atan2(d.Y, d.X), new Vector2(0f, 0.5f), new Vector2(d.Length() + 1f, l), SpriteEffects.None, 0f);
+		}
+
+		private static void Tour(SpriteBatch sb, int cx, int cz, Color c, float l)
+		{
+			Vector2? avant = null;
+			for (int i = 0; i <= 64; i += 2)
+			{
+				int k = i % 64, m = k % 16, x = cx * 16 + (k < 16 ? m : k < 32 ? 16 : k < 48 ? 16 - m : 0), z = cz * 16 + (k < 16 ? 0 : k < 32 ? m : k < 48 ? 16 : 16 - m);
+				Vector4 q = Vector4.Transform(new Vector4(x, Relief(x, z), z, 1f), _vue * _proj);
+				if (q.W < 1f) { avant = null; continue; }
+				var e = new Vector2((q.X / q.W * 0.5f + 0.5f) * Main.screenWidth, (0.5f - q.Y / q.W * 0.5f) * Main.screenHeight);
+				if (avant is { } p) Trait(sb, p, e, c, l);
+				avant = e;
+			}
+		}
+
+		private static void DessinerTerrains(SpriteBatch sb, Faction f)
+		{
+			foreach (long k in f.Terres)
+			{
+				var (a, b) = Factions.DeCle(k);
+				Voile(sb, a, b, f.Couleur * 0.35f);
+				Tour(sb, a, b, f.Couleur, 3f);
+			}
+			// Les cases libres autour du territoire, en vert pâle.
+			if (f.Terres.Count > 0 && f.Terres.Count < f.Limite)
+				foreach (long k in f.Terres.SelectMany(k => { var (a, b) = Factions.DeCle(k); return Factions.Voisins.Select(v => Factions.Cle(a + v.Item1, b + v.Item2)); }).Distinct().Take(60))
+				{
+					var (a, b) = Factions.DeCle(k);
+					if (Factions.Refus(f, a, b) == null) Tour(sb, a, b, Jeu.Vert * 0.6f, 2f);
+				}
+			_dit = null;
+			var souris = Essai ?? new Point(Main.mouseX, Main.mouseY);
+			_case = _surBouton && Essai == null ? null : CaseSous(souris.X, souris.Y);
+			if (_case is not { } c) return;
+			bool anous = f.Terres.Contains(Factions.Cle(c.cx, c.cz));
+			string non = anous ? null : Factions.Refus(f, c.cx, c.cz);
+			if (non == null && !anous && f.Terres.Count == 0)
+			{
+				var (x, _, z) = Jeu.Bloc(Jeu.Pos);
+				if (Math.Max(Math.Abs(c.cx - (x >> 4)), Math.Abs(c.cz - (z >> 4))) > Factions.PremierTerrain) non = "Ton premier terrain doit être près de toi.";
+			}
+			Color t = anous ? Jeu.Or : non == null ? Jeu.Vert : Jeu.Rouge;
+			Voile(sb, c.cx, c.cz, t * 0.3f);
+			Tour(sb, c.cx, c.cz, Dessin.Bord * 0.8f, 7f);
+			Tour(sb, c.cx, c.cz, t, 4f);
+			_dit = anous ? _aRendre == c && Main.GameUpdateCount - _quandRendre <= 180 ? "Reclique pour rendre ce terrain" : "À vous. Clic : rendre" : non ?? "Clic : prendre ce terrain";
+			(_ditCouleur, _ditOu) = (t, souris);
+		}
+
+		private static string _dit;
+		private static Color _ditCouleur;
+		private static Point _ditOu;
+
+		private static void Bulle(SpriteBatch sb)
+		{
+			if (_dit == null) return;
+			int l = (int)Dessin.Large(_dit, 0.9f) + 24;
+			var r = new Rectangle(Math.Clamp(_ditOu.X + 18, 8, Main.screenWidth - l - 8), Math.Clamp(_ditOu.Y + 22, 60, Main.screenHeight - 90), l, 30);
+			Dessin.Rond(sb, r, Dessin.Bord * 0.92f);
+			Dessin.Texte(sb, _dit, r.X + 12, r.Y + 5, _ditCouleur, 0.9f);
 		}
 
 		// On ne peut pas partir loin de ce qui a été exploré.
@@ -601,6 +748,10 @@ namespace Foueville
 				return;
 			}
 			sb.Draw(_image, new Rectangle(0, 0, Main.screenWidth, Main.screenHeight), Color.White);
+			Faction chef = Chefferie;
+			_surBouton = Main.mouseX > Main.screenWidth - 220 && Main.mouseY < (chef != null ? 150 : 100);
+			if (chef == null) Terrains = false;
+			else if (Terrains) DessinerTerrains(sb, chef);
 
 			if (Etat.ZoneExiste)
 				Etiquette(sb, new Vector3(Etat.X, Etat.Sol + 14, Etat.Z), "Spawn", Jeu.Or, 1f);
@@ -635,7 +786,7 @@ namespace Foueville
 			var titre = new Rectangle(16, 12, 300, 42);
 			Dessin.Panneau(sb, titre);
 			Dessin.Texte(sb, "Carte de Foueville", titre.X + 16, titre.Y + 9, Jeu.Or, 1.1f);
-			string aide = $"Glisser : déplacer     Clic droit : tourner     Molette : zoom     {Clavier.Avancer} : avancer     {Clavier.Touche("Foueville/CarteFoueville")} : fermer";
+			string aide = Terrains ? $"Clic : prendre ou rendre un terrain     Glisser : déplacer     Clic droit : tourner     Molette : zoom     {Clavier.Touche("Foueville/CarteFoueville")} : fermer" : $"Glisser : déplacer     Clic droit : tourner     Molette : zoom     {Clavier.Avancer} : avancer     {Clavier.Touche("Foueville/CarteFoueville")} : fermer";
 			var bas = new Rectangle((Main.screenWidth - (int)Dessin.Large(aide, 0.9f) - 36) / 2, Main.screenHeight - 46, (int)Dessin.Large(aide, 0.9f) + 36, 36);
 			Dessin.Panneau(sb, bas);
 			Dessin.Texte(sb, aide, bas.X + 18, bas.Y + 8, null, 0.9f);
@@ -643,6 +794,11 @@ namespace Foueville
 				_but = Jeu.Pos;
 			if (Dessin.Bouton(sb, new Rectangle(Main.screenWidth - 206, 58, 190, 38), "Ajouter un repère", new Color(44, 122, 60)))
 				MenuJeu.NouveauRepere();
+			if (chef == null) return;
+			if (Dessin.Bouton(sb, new Rectangle(Main.screenWidth - 206, 102, 190, 38), Terrains ? "Terminer" : "Prendre des terrains", Terrains ? new Color(150, 48, 52) : new Color(44, 122, 60)))
+				(Terrains, _aRendre) = (!Terrains, null);
+			if (Terrains) Bulle(sb);
+			if (Terrains) Dessin.Texte(sb, $"Terrains : {chef.Terres.Count} sur {chef.Limite}", Main.screenWidth - 16, 148, Jeu.Or, 0.95f, 1f);
 		}
 	}
 }

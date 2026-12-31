@@ -304,6 +304,28 @@ namespace Foueville
 			if (Main.netMode == NetmodeID.MultiplayerClient) Invitations.Add(f);
 		}
 
+		// Une case choisie sur la carte arrive sous la forme « x z ».
+		public const int PremierTerrain = 8;
+		private static bool Case(string t, out int cx, out int cz)
+		{
+			cx = cz = 0;
+			string[] m = t.Split(' ');
+			return m.Length == 2 && int.TryParse(m[0], out cx) && int.TryParse(m[1], out cz) && Math.Abs(cx) < 1 << 24 && Math.Abs(cz) < 1 << 24;
+		}
+
+		// Pourquoi cette faction ne peut pas prendre ce terrain, ou rien si elle le peut. Le serveur et la carte utilisent la même règle.
+		public static string Refus(Faction f, int cx, int cz)
+		{
+			if (_terres.GetValueOrDefault(Cle(cx, cz)) is { } deja) return deja == f ? "Ce terrain est déjà à vous." : $"Ce terrain est à {deja.Nom}.";
+			for (int a = -1; a <= 2; a++)
+				for (int b = -1; b <= 2; b++)
+					if (Etat.Contient((cx + a << 4) - (a == 2 ? 1 : 0), (cz + b << 4) - (b == 2 ? 1 : 0))) return "Trop près du spawn.";
+			if (f.Terres.Count >= f.Limite) return $"Limite atteinte : {f.Limite} terrains ({TerresParMembre} par membre).";
+			if (f.Terres.Count > 0 && !Voisins.Any(v => f.Terres.Contains(Cle(cx + v.Item1, cz + v.Item2)))) return "Le terrain doit toucher les vôtres.";
+			return null;
+		}
+		public static readonly (int, int)[] Voisins = { (1, 0), (-1, 0), (0, 1), (0, -1) };
+
 		private static void DonnerDroits(int j, bool oui)
 		{
 			Main.countsAsHostForGameplay[j] = oui;
@@ -502,19 +524,14 @@ namespace Foueville
 					break;
 				case "claim":
 				{
-					Faction deja = _terres.GetValueOrDefault(ici);
-					int cx = x >> 4, cz = z >> 4;
-					bool spawn = false;
-					for (int a = -1; a <= 2 && !spawn; a++)
-						for (int b = -1; b <= 2 && !spawn; b++)
-							spawn = Etat.Contient((cx + a << 4) - (a == 2 ? 1 : 0), (cz + b << 4) - (b == 2 ? 1 : 0));
-					if (deja != null) Non(deja == f ? "Ce terrain est déjà à vous." : $"Ce terrain est à {deja.Nom}.");
-					else if (spawn) Non("Trop près du spawn.");
-					else if (f.Terres.Count >= f.Limite) Non($"Limite atteinte : {f.Limite} terrains ({TerresParMembre} par membre).");
-					else if (f.Terres.Count > 0 && !new[] { (1, 0), (-1, 0), (0, 1), (0, -1) }.Any(v => f.Terres.Contains(Cle(cx + v.Item1, cz + v.Item2)))) Non("Le terrain doit toucher les vôtres.");
+					bool carte = Case(reste, out int cx, out int cz);
+					if (!carte) (cx, cz) = (x >> 4, z >> 4);
+					string non = Refus(f, cx, cz);
+					if (non != null) Non(non);
+					else if (carte && f.Terres.Count == 0 && Math.Max(Math.Abs(cx - (x >> 4)), Math.Abs(cz - (z >> 4))) > PremierTerrain) Non("Ton premier terrain doit être près de toi.");
 					else
 					{
-						f.Terres.Add(ici);
+						f.Terres.Add(Cle(cx, cz));
 						Partager();
 						Oui($"Terrain pris ({f.Terres.Count} sur {f.Limite}). Il fait 16 x 16 blocs.");
 					}
@@ -522,7 +539,7 @@ namespace Foueville
 				}
 				case "unclaim":
 					if (Guerres.Any(g => g.Concerne(f.Nom))) Non("Impossible tant qu'une guerre est prévue ou en cours.");
-					else if (!f.Terres.Remove(ici)) Non("Ce terrain n'est pas à vous.");
+					else if (!f.Terres.Remove(Case(reste, out int ux, out int uz) ? Cle(ux, uz) : ici)) Non("Ce terrain n'est pas à vous.");
 					else { Partager(); Oui("Terrain rendu."); }
 					break;
 				case "guerre":

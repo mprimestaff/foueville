@@ -1,5 +1,5 @@
 {
-  "version": "2.3",
+  "version": "2.4",
   "serveur": {
     "nom": "Foueville",
     "adresse": "",
@@ -12,9 +12,9 @@
       "titre": "Foueville",
       "texte": "Village, factions, guerres, carte et menus.",
       "requis": true,
-      "version": "2.3",
+      "version": "2.4",
       "url": "https://raw.githubusercontent.com/mprimestaff/foueville/main/mods/Foueville.tmod",
-      "sha256": "8b8974fec03ff0dc897ace8d9e0c16fe4d2061e51c8116a0ee1dca226b0bf304"
+      "sha256": "64c75b1ad2ce8cf583c2628b0a92304a34c5d07a9f0aa018b723b269b70727f7"
     },
     {
       "nom": "TerraVoxel",
@@ -47,16 +47,16 @@
   ],
   "nouvelles": [
     {
+      "titre": "Tes terrains sur la carte",
+      "texte": "Le chef d'une faction prend et rend des terrains d'un clic, directement sur la carte."
+    },
+    {
       "titre": "Tout dans un menu",
       "texte": "Touche P : voyager, joueurs, repères et aide. Plus aucune commande à taper."
     },
     {
       "titre": "Plein de petits conforts",
       "texte": "Zoom sur X, joueurs sur Tab, clic molette pour prendre le bloc visé, réassort automatique et repères."
-    },
-    {
-      "titre": "Ton clavier est reconnu",
-      "texte": "AZERTY, QWERTY ou QWERTZ : les touches se placent toutes seules. L'inventaire montre ton vrai personnage en 3D, et les parapluies ont du volume."
     }
   ]
 }

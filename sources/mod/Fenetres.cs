@@ -172,8 +172,11 @@ namespace Foueville
 				if (Dessin.Bouton(sb, new Rectangle(x + w + 10, yb, w, 40), "Inviter", Bleu))
 					_invite = !_invite;
 			}
-			if (Dessin.Bouton(sb, new Rectangle(x, yb + 50, w, 40), "Voir la carte", Bleu))
+			if (Dessin.Bouton(sb, new Rectangle(x, yb + 50, w, 40), chef ? "Choisir sur la carte" : "Voir la carte", Bleu))
+			{
 				Ouvrir(Sorte.Carte);
+				Carte.Terrains = chef;
+			}
 			if (Dessin.BoutonSur(sb, new Rectangle(x + w + 10, yb + 50, w, 40), chef && f.Membres.Count > 1 ? "Dissoudre" : "Quitter", RougeB, "quitter"))
 				Factions.Demander(chef && f.Membres.Count > 1 ? "dissoudre" : "quitter");
 			if (Factions.EnGuerre(ici, f) && Dessin.Bouton(sb, new Rectangle(x, yb + 100, r.Width - 36, 40), "Assaut sur un coffre", RougeB))
