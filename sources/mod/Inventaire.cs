@@ -217,7 +217,8 @@ namespace Foueville
 					Dessin.Texte(sb, "Se porte par-dessus la tenue. En bas, les teintures.", ax, y + 2 * P + 10, Pale, 0.85f);
 				else
 				{
-					Dessin.Texte(sb, "Défense " + (int)j.statDefense, ax, y + P + 10);
+					Dessin.Texte(sb, "Défense " + (int)j.statDefense, ax + P + 8, y + P + 10);
+					SecondeMain.Case(sb, ax, y + P, C);
 					int by = y + 2 * P + 6;
 					if (Bouton(sb, new Rectangle(ax, by, 110, 34), "Trier", Bleu, "Range le sac"))
 					{

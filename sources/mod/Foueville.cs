@@ -33,6 +33,7 @@ namespace Foueville
 				case 19: Golf.Recevoir(r, de); break;
 				case 20: CerfsVolants.Recevoir(r, de); break;
 				case 18: Voix.Recevoir(r, de); break;
+				case 21: SecondeMain.Recevoir(r, de); break;
 				case 9: Skins.Recevoir(r, de); break;
 			}
 		}

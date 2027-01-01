@@ -46,7 +46,14 @@ namespace Foueville
 				if (Texture == null || Texture.IsDisposed)
 				{
 					Texture = new Texture2D(Main.instance.GraphicsDevice, L, H);
-					Texture.SetData(Pixels);
+					byte[] p = Pixels;
+					if (Noms.Contains("gel")) // le jeu attend des couleurs déjà multipliées par leur transparence, sinon la gelée et le verre sont trop clairs
+					{
+						p = (byte[])Pixels.Clone();
+						for (int i = 0; i < p.Length; i += 4)
+							if (p[i + 3] < 255) for (int k = 0; k < 3; k++) p[i + k] = (byte)(p[i + k] * p[i + 3] / 255);
+					}
+					Texture.SetData(p);
 				}
 				return Texture;
 			}
@@ -137,9 +144,9 @@ namespace Foueville
 				m.Cote[i] = cote && n[^1] == 'd' ? -1f : 1f;
 				if (n.StartsWith("nerf")) { m.Rang[i] = n[^1] - '0'; n = "nerf"; }
 				if (cote) n = n[..^1];
-				m.Sorte[i] = n switch { "tete" => Piece.Tete, "couronne" => Piece.Couronne, "lame" => Piece.Lame, "vrille" => Piece.Vrille, "helice" => Piece.Helice, "bras" => Piece.Bras, "coude" => Piece.Coude, "jambe" => Piece.Jambe, "genou" => Piece.Genou, "av" => Piece.Avant, "ar" => Piece.Arriere, "jarret" => Piece.Jarret, "aile" => Piece.Aile, "queue" => Piece.Queue, "queue2" => Piece.Queue2, "cape" => Piece.Cape, "croc" => Piece.Croc, "dard" => Piece.Dard, "elytre" => Piece.Elytre, "robe" => Piece.Robe, "langue" => Piece.Langue, "machoire" => Piece.Machoire, "machoireh" => Piece.MachoireHaut, "machoireb" => Piece.MachoireBas, "nerf" => Piece.Nerf, "roueav" or "rouear" => Piece.Roue, "rubans" => Piece.Ruban, "jambes" => Piece.Pendue, "corps" when m.Nom == "roi" => Piece.Avale, _ => Piece.Autre };
+				m.Sorte[i] = n switch { "tete" => Piece.Tete, "couronne" => Piece.Couronne, "lame" => Piece.Lame, "vrille" => Piece.Vrille, "helice" => Piece.Helice, "bras" => Piece.Bras, "coude" => Piece.Coude, "jambe" => Piece.Jambe, "genou" => Piece.Genou, "av" => Piece.Avant, "ar" => Piece.Arriere, "jarret" => Piece.Jarret, "aile" => Piece.Aile, "queue" => Piece.Queue, "queue2" => Piece.Queue2, "cape" => Piece.Cape, "croc" => Piece.Croc, "dard" => Piece.Dard, "elytre" => Piece.Elytre, "robe" => Piece.Robe, "langue" => Piece.Langue, "machoire" => Piece.Machoire, "machoireh" => Piece.MachoireHaut, "machoireb" => Piece.MachoireBas, "nerf" => Piece.Nerf, "roueav" or "rouear" => Piece.Roue, "rubans" => Piece.Ruban, "jambes" => Piece.Pendue, "corps" when m.Nom is "roi" or "reine" => Piece.Avale, _ => Piece.Autre };
 			}
-			m.Qui = m.Nom switch { "roi" => 1, "cthulhu" or "jumeau" => 2, "cthulhu2" or "jumeau2" => 3, "ver" => 4, "cerveau" => 5, "abeille" => 6, "crane" => 7, "main" => 8, "plantera" => 9, "plantera2" => 10, "golem" => 11, "golemt" => 12, "duc" => 13, "cerf" => 14, "cultiste" => 15, "imper" => 16, _ => 0 };
+			m.Qui = m.Nom switch { "roi" => 1, "cthulhu" or "jumeau" => 2, "cthulhu2" or "jumeau2" => 3, "ver" => 4, "cerveau" => 5, "abeille" => 6, "crane" => 7, "main" => 8, "plantera" => 9, "plantera2" => 10, "golem" => 11, "golemt" => 12, "duc" => 13, "cerf" => 14, "cultiste" => 15, "imper" => 16, "reine" => 17, "soucoupe" => 18, _ => 0 };
 			m.Poste = m.Allure.StartsWith("poste"); m.PosteFlotte = m.Allure == "postef";
 			m.Quatre = m.Sorte.Contains(Piece.Avant);
 			m.Insecte = m.Allure == "insecte";
@@ -415,7 +422,7 @@ namespace Foueville
 				float cri = (a.T * 0.13f + a.H) % 1f, secoue = a.Coup < 0f ? Pic(cri, 0.80f, 0.86f, 0.99f) : 0f;
 				avance += secoue * 0.006f * m.Haut * MathF.Sin(a.T * 52f); gonfle += secoue * 0.03f;
 			}
-			if (m.Nom is "slime" or "roi")
+			if (m.Nom is "slime" or "roi" or "reine")
 			{
 				// Une gelée : elle s'étire en l'air, s'écrase au sol et tremblote au repos.
 				etire = 1f + MathHelper.Clamp(a.Montee * 0.03f, -0.1f, 0.26f) + 0.045f * MathF.Sin(a.T * 4.6f + a.H * 8f) - arme * 0.2f + frappe * 0.16f + a.Gel * 0.28f;
@@ -612,19 +619,91 @@ namespace Foueville
 
 		private static readonly FieldInfo _accessoires = typeof(EntityRenderer).GetField("_bossParts", Jeu.Tout);
 
-		private static object Couronne(object soi) =>
-			_accessoires?.GetValue(soi) is System.Collections.IDictionary d && d.Contains("Extra_39") ? d["Extra_39"] : null;
+		private static readonly FieldInfo _ombre = typeof(EntityRenderer).GetField("_ghost", Jeu.Tout);
+		private static readonly FieldInfo _mur = typeof(EntityRenderer).GetField("_wallMesh", Jeu.Tout);
 
-		private static readonly HashSet<int> Pleins = new() { 50, 4, 13, 14, 15, 266, 222, 35, 36, 68, 125, 126, 134, 135, 136, 127, 128, 129, 130, 131, 262, 263, 264, 245, 246, 247, 248, 249, 370, 668, 439, 440, 636 };
+		// Les morceaux que le jeu dessine à part : couronnes, cristal, ailes de la Reine, organes du Mur de chair.
+		private enum Part : byte { Rien, Cache, Aile, Mur }
+		private class Marque { public Part Quoi; }
+		private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, Marque> Marques = new();
+
+		private static Part Quoi(object soi, object corps)
+		{
+			if (Marques.TryGetValue(corps, out Marque m)) return m.Quoi;
+			var p = Part.Rien;
+			if (_mur?.GetValue(soi) == corps) p = Part.Mur;
+			else if (_accessoires?.GetValue(soi) is System.Collections.IDictionary d)
+			{
+				if (d.Contains("Extra_39") && d["Extra_39"] == corps) p = Part.Cache; // notre Roi Slime porte déjà sa couronne
+				foreach (string n in new[] { "Crown", "Crystal" }) if (d.Contains("Queen Slime " + n) && d["Queen Slime " + n] == corps) p = Part.Cache;
+				if (d.Contains("Queen Slime Wings") && d["Queen Slime Wings"] == corps) p = Part.Aile;
+			}
+			Marques.Add(corps, new Marque { Quoi = p });
+			return p;
+		}
+
+		private static bool Morceau(OrigCorps orig, object soi, object corps, int image, in Matrix place, Vector3 couleur, float opacite)
+		{
+			switch (Quoi(soi, corps))
+			{
+				case Part.Cache: return true;
+				case Part.Aile:
+				{
+					if (Trouver('X', 1) is not { } m) return false;
+					// Le jeu fige l'image 1 pendant une charge : les ailes se plaquent en arrière.
+					float t = (float)(_temps % 3600.0), w = t * 7.5f + 0.5f * MathF.Sin(t * 7.5f);
+					if (_image != _aileImage) { if (image != 1) _aileFige = _image; _aileImage = _image; }
+					_plie = Vers(_plie, _image - _aileFige > 10 ? 1f : 0f, 5f);
+					float bat = (14f + 25f * MathF.Sin(w)) * (1f - _plie) + 12f * _plie, arriere = 9f * MathF.Cos(w) * (1f - _plie) + 44f * _plie;
+					Tracer(orig, soi, m, Face(m.Echelle) * Matrix.CreateRotationZ(MathHelper.ToRadians(bat)) * Matrix.CreateRotationY(MathHelper.ToRadians(arriere)) * place, couleur, opacite);
+					return true;
+				}
+				case Part.Mur:
+				{
+					if (image is 0 or 4 or 6) return false;
+					Modele m = Trouver('X', image == 1 ? 2 : image == 5 ? 4 : 3);
+					if (m == null) return false;
+					Matrix p = Matrix.CreateScale(m.Echelle) * place;
+					if (image is 1 or 5) { Tracer(orig, soi, m, p, couleur, opacite); return true; }
+					// La gueule s'ouvre et claque, chacune à son heure.
+					Ranger(m);
+					Vector3 ou = place.Translation + _oeil;
+					float c = (float)(_temps % 3600.0) * 4.2f + (ou.X + ou.Z) * 0.21f, o = 0.5f + 0.5f * MathF.Sin(c + 0.55f * MathF.Sin(c));
+					var poses = new Matrix[m.Sorte.Length];
+					for (int i = 0; i < poses.Length; i++)
+					{
+						Vector3 g = m.Sorte[i] switch { Piece.MachoireHaut => new(0f, 0f, 3f + 17f * o), Piece.MachoireBas => new(0f, 0f, -4f - 19f * o), Piece.Langue => new(0f, 7f * MathF.Sin(c * 0.5f), 5f * MathF.Sin(c * 0.8f) + 5f * o), _ => Vector3.Zero };
+						Matrix q = Matrix.CreateTranslation(-m.Pivot[i]) * Tourne(g) * Matrix.CreateTranslation(m.Pivot[i]);
+						poses[i] = m.Parent[i] >= 0 ? q * poses[m.Parent[i]] : q * p;
+					}
+					for (int i = 0; i < m.Tranches.Length; i++) orig(soi, m.Fixe, i, m.Tranches[i] < 0 ? p : poses[m.Tranches[i]], couleur, opacite);
+					return true;
+				}
+				default: return false;
+			}
+		}
+		private static float _plie;
+		private static uint _aileImage, _aileFige;
+
+		private static void Tracer(OrigCorps orig, object soi, Modele m, Matrix p, Vector3 couleur, float opacite)
+		{
+			Ranger(m);
+			for (int i = 0; i < m.Tranches.Length; i++) orig(soi, m.Fixe, i, p, couleur, opacite);
+		}
+
+		// Nos modèles regardent vers +X, ceux du jeu vers +Z.
+		private static Matrix Face(float e) => new(0, 0, e, 0, 0, e, 0, 0, -e, 0, 0, 0, 0, 0, 0, 1);
+
+		private static readonly HashSet<int> Pleins = new() { 50, 4, 13, 14, 15, 266, 222, 35, 36, 68, 125, 126, 134, 135, 136, 127, 128, 129, 130, 131, 262, 263, 264, 245, 246, 247, 248, 249, 370, 668, 439, 440, 636, 657, 392, 395 };
 
 		private static void Corps(OrigCorps orig, object soi, object corps, int image, Matrix place, Vector3 couleur, float opacite)
 		{
-			// Le Roi Slime sculpté porte déjà sa couronne : celle du mod ferait doublon.
-			if (corps != null && Reglages.Moi.Sculptures && Couronne(soi) == corps) return;
+			if (corps != null && Reglages.Moi.Sculptures && Morceau(orig, soi, corps, image, in place, couleur, opacite)) return;
 			if (corps != null && Reglages.Moi.Sculptures && Table.TryGetValue(corps, out Lien l) && l.M != null)
 			{
 				// Un boss sculpté est plein, même protégé (le jeu le rend alors à moitié transparent) ;
 				// ceux qui jouent à disparaître (Duc, Cultiste, Cerveau, Squeletron) gardent leur fondu.
+				float vraie = opacite;
 				if (Pleins.Contains(l.Type)) opacite = l.Type is 370 or 439 or 440 or 266 or 35 ? Math.Min(1f, opacite / 0.55f) : 1f;
 				long debut = System.Diagnostics.Stopwatch.GetTimestamp();
 				try
@@ -664,8 +743,15 @@ namespace Foueville
 						Ranger(m);
 						Temps += System.Diagnostics.Stopwatch.GetElapsedTime(debut).TotalMilliseconds;
 						if (s.M != m) return; // vient de changer de forme : à la prochaine image
+						// Le jeu dessine d'abord la Reine « pour la profondeur seulement » : sa gelée cacherait alors son cristal.
+						bool reine = l.Type == 657, trainee = reine && _ombre?.GetValue(soi) is true;
+						if (trainee && Main.instance.GraphicsDevice.BlendState.ColorWriteChannels == ColorWriteChannels.None) return;
 						for (int o = 0; o < m.Tranches.Length; o++)
-							orig(soi, m.Fixe, o, (m.Tranches[o] < 0 ? s.Tout : s.Places[m.Tranches[o]]) * place, couleur, opacite);
+						{
+							bool gel = m.Tranches[o] >= 0 && m.Noms[m.Tranches[o]] == "gel";
+							if (trainee && !gel) continue; // derrière une charge, seule la gelée laisse une traînée
+							orig(soi, m.Fixe, o, (m.Tranches[o] < 0 ? s.Tout : s.Places[m.Tranches[o]]) * place, reine && gel ? couleur * Nacre() : couleur, trainee ? vraie : opacite);
+						}
 						return;
 					}
 					Temps += System.Diagnostics.Stopwatch.GetElapsedTime(debut).TotalMilliseconds;
@@ -681,6 +767,13 @@ namespace Foueville
 				}
 			}
 			orig(soi, corps, image, place, couleur, opacite);
+		}
+
+		// La gelée de la Reine change de reflet : rose, violet, bleu.
+		private static Vector3 Nacre()
+		{
+			float t = (float)(_temps % 3600.0) * 0.55f;
+			return new Vector3(0.93f + 0.13f * MathF.Sin(t), 0.95f + 0.1f * MathF.Sin(t + 2.1f), 1f + 0.06f * MathF.Sin(t + 4.2f));
 		}
 
 		// La tête suit le joueur quand il est près et devant ; un monstre à portée porte un coup.

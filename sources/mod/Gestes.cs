@@ -87,7 +87,7 @@ namespace Foueville
 			Genre genre = De(objet, tenue);
 			// Le coup d'épée du jeu sort le bâton et le livre de l'écran : eux ont leur propre geste.
 			g.Swing = Reglages.Moi.Animations && genre is (Genre.Baton or Genre.Livre) ? 0f : Force >= 0f ? t : geste.Swing;
-			if (Reglages.Moi.Animations)
+			if (Reglages.Moi.Animations && !_gauche)
 			{
 				if (genre is Genre.Baton or Genre.Livre) g.Stroke = default;
 				else if (tenue == HeldHold.Swung && genre == Genre.Rien) Enchainer(objet, t);
@@ -117,8 +117,8 @@ namespace Foueville
 				va.Y += 0.0065f * MathF.Sin(s * 1.7f);
 				m *= Matrix.CreateRotationZ(MathHelper.ToRadians(0.7f) * MathF.Sin(s * 1.1f));
 			}
-			float pousse = t > 0f && t < 1f ? MathF.Sin(MathF.Sqrt(t) * MathF.PI) : 0f;
-			if (_rang == 2 && t > 0f && t < 1f && g.Stroke.Style == SwingStyle.Cut) // le troisième coup : plus d'élan, et tout le poids vers l'avant
+			float pousse = !_gauche && t > 0f && t < 1f ? MathF.Sin(MathF.Sqrt(t) * MathF.PI) : 0f;
+			if (!_gauche && _rang == 2 && t > 0f && t < 1f && g.Stroke.Style == SwingStyle.Cut) // le troisième coup : plus d'élan, et tout le poids vers l'avant
 			{
 				float arme = Doux(0f, 0.14f, t) * (1f - Doux(0.14f, 0.3f, t)), frappe = Doux(0.14f, 0.38f, t) * (1f - Doux(0.5f, 0.95f, t));
 				m *= Matrix.CreateRotationX(MathHelper.ToRadians(13f) * arme - MathHelper.ToRadians(9f) * frappe);
@@ -202,7 +202,12 @@ namespace Foueville
 				Fleche(soi, effet, objet, t);
 			else if (genre == Genre.Tir && t > 0f && t < 0.16f)
 				Flamme(soi, effet, objet, t);
+			if (Coin || Force >= 0f || Torche.EnMain(in geste) is not { } autre) return;
+			_gauche = true;
+			try { orig(soi, effet, autre.Objet, aspect, in autre.Geste, autre.Tenue); }
+			finally { _gauche = false; }
 		}
+		private static bool _gauche; // on dessine la torche de l'autre main
 
 		private static void Fleche(HeldItemRenderer soi, BasicEffect effet, int objet, float t)
 		{

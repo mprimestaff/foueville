@@ -52,7 +52,7 @@ namespace Foueville
 			if (_corps[n] != null) return _corps[n];
 			var pal = new Texture2D(Main.instance.GraphicsDevice, 4, 1);
 			pal.SetData(new Color[] { new(236, 251, 255), new(160, 221, 255), new(96, 186, 246), new(60, 150, 224) });
-			return _corps[n] = Grappins.Corps(Gouttes(n), pal, 4, 1, 11f);
+			return _corps[n] = Grappins.Corps(Gouttes(n), pal, 1, 1, 11f);
 		}
 
 		internal static List<Grappins.Quad> Gouttes(int n)

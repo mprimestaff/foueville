@@ -147,6 +147,7 @@ namespace Foueville
 				construit = echange = false;
 			}
 			orig(jeu, creuse, utilise, construit, dt, echange);
+			Torche.Poser(jeu, creuse, utilise);
 		}
 
 		private static bool Vise(VoxelGame jeu, out string chez)

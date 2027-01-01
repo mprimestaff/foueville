@@ -25,6 +25,10 @@ namespace Foueville
 		private static PlayerBody.Pose _p; // le joueur qu'on dessine
 		private static System.Reflection.FieldInfo _noms;
 		private static bool _vole;
+		private static int _torche; // la torche dans la main gauche de celui qu'on dessine
+		private static Matrix? _brasTorche;
+		private static Vector3 _epauleG;
+		private static Matrix Lever(Vector3 epaule) { _epauleG = epaule; Matrix m = Torche.Bras(epaule, _a?.Haut ?? Matrix.Identity, Main.GlobalTimeWrappedHourly); _brasTorche = m; return m; }
 		private static Allure _a; // celle du joueur qu'on dessine, le temps de le dessiner
 		private static FieldInfo _corps, _pose, _posture;
 
@@ -38,19 +42,25 @@ namespace Foueville
 		public override void Load()
 		{
 			if (Main.dedServ) return;
+			Torche.Preparer();
 			_corps = typeof(VoxelGame).GetField("_netBodies", Jeu.Tout);
 			_pose = typeof(PlayerBody).GetField("_pose", Jeu.Tout);
 			Protection.Brancher(typeof(EntityRenderer), "DrawSelfModel", (Action<OrigDessin, EntityRenderer, PlayerBody.Pose, VoxelWorld, Vector3, Vector3>)((orig, r, p, w, oeil, l) =>
 			{
-				(_a, _p) = (null, p);
+				(_a, _p, _torche, _brasTorche) = (null, p, 0, null);
+				if (p != null && Parts.TryGetValue(p, out Suivi q) && q.Joueur is >= 0 and < 255 && Main.player[q.Joueur].GetModPlayer<SecondeMain>() is { Allumee: true } sm) _torche = sm.Type;
 				if (Reglages.Moi.Animations && p != null && Parts.TryGetValue(p, out Suivi s) && s.Connu && p.Legs == LegHold.Frame && !p.RideCard && p.Seat == 0 && p.LiesToward == Vector3.Zero)
 				{
 					_a = s.A;
 					Arme(s, p);
 					_vole = s.A.Chute < 0.05f || s.Joueur is >= 0 and < 255 && Main.player[s.Joueur] is { } jo && jo.controlJump && jo.wingTime > 0f;
 				}
-				try { orig(r, p, w, oeil, l); }
-				finally { (_a, _p) = (null, null); }
+				try
+				{
+					orig(r, p, w, oeil, l);
+					if (_torche > 0 && _brasTorche is { } bt && p.Aura is not { Hidden: true }) Torche.Tenir(r, p, _torche, bt, _epauleG, oeil);
+				}
+				finally { (_a, _p, _torche) = (null, null, 0); }
 			}), typeof(PlayerBody.Pose), typeof(VoxelWorld), typeof(Vector3), typeof(Vector3));
 			Protection.Brancher(typeof(VoxelGame), "SelfPose", (Func<OrigMoi, VoxelGame, GraphicsDevice, PlayerBody.Pose>)((orig, g, d) =>
 			{
@@ -128,6 +138,7 @@ namespace Foueville
 		private static Matrix Placer(OrigPlace orig, PlayerPoses p, PlayerSculpt.Piece piece, int corps, int jambes)
 		{
 			if (piece.Name is "aile" or "aile en vol" or "cape" or "ballon" or "queue") return Forge.Placer(piece, _a, _vole);
+			if (_torche > 0 && piece.Name == "far arm") return Lever(piece.Joint);
 			if (_a == null) return orig(p, piece, corps, jambes);
 			float s = piece.Joint.X < 0f ? -1f : 1f;
 			switch (piece.Name)
@@ -155,7 +166,7 @@ namespace Foueville
 		// Le bras qui tient l'objet, et l'objet avec lui.
 		private static UsePose.Placed Tenir(OrigSolve orig, UseView u, PlayerPoses p, PlayerSculpt.ArmShape bras)
 		{
-			if (_a == null) { UsePose.Placed q = orig(u, p, bras); Main_(u, ref q); return q; }
+			if (_a == null) { UsePose.Placed q = orig(u, p, bras); Main_(u, ref q); Gauche(u, ref q, bras); return q; }
 			int image = u.BodyFrame;
 			bool marche = image is 0 or >= 5; // les pas du jeu en 2D faisaient sauter le bras
 			if (marche && float.IsNaN(u.Front)) u.BodyFrame = 0;
@@ -188,7 +199,15 @@ namespace Foueville
 			else if (_a.Coup >= 0f) r.Ahead = Vector3.Normalize(Vector3.TransformNormal(r.Ahead, h));
 			(r.Near, r.NearLower, r.Far, r.FarLower) = (r.Near * h, r.NearLower * h, r.Far * h, r.FarLower * h);
 			(r.Hand, r.At) = (Vector3.Transform(r.Hand, h), Vector3.Transform(r.At, h));
+			Gauche(u, ref r, bras);
 			return r;
+		}
+
+		// Une arme à deux mains garde les deux mains : la torche ne se montre qu'avec un bras libre.
+		private static void Gauche(UseView u, ref UsePose.Placed r, PlayerSculpt.ArmShape bras)
+		{
+			if (_torche <= 0 || !float.IsNaN(u.Back) || r.FarBent) return;
+			r.Far = r.FarLower = Lever(new Vector3(-bras.Shoulder.X, bras.Shoulder.Y, bras.Shoulder.Z));
 		}
 	}
 }

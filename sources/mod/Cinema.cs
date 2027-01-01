@@ -33,7 +33,7 @@ namespace Foueville
 			(0f, 6f, new[] { 0.56f, 38f, 19f, 7f }, new[] { 0.53f, 27f, 15f, 6.5f }),
 			(6f, 11.4f, new[] { 0.34f, 47f, 27f, 3f }, new[] { 0.2f, 43f, 25f, 3f }),
 			(11.4f, 16.4f, new[] { 0.86f, 13f, 8f, 5.5f }, new[] { 0.74f, 12f, 7f, 5.5f }),
-			(16.4f, 22f, new[] { 0.5f, 19f, 9f, 5.5f }, new[] { 0.5f, 10f, 4.5f, 5f })
+			(16.4f, 22f, new[] { 0.5f, 19f, 9f, 5.5f }, new[] { 0.5f, 13f, 6.6f, 4.6f })
 		};
 
 		private static readonly (float De, float A, string Texte)[] Mots =

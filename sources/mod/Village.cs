@@ -51,6 +51,9 @@ namespace Foueville
 		private static int _depuis, _tour, _repos;
 		private static bool _attendu, _tente;
 
+		// Où se trouvent les maisons déjà bâties (leur porte), pour la fumée et les oiseaux.
+		public static IEnumerable<(int X, int Z)> Baties => Maisons.Where(m => Etat.Batis.Contains(m.Etape)).Select(m => (Etat.X + m.X, Etat.Z + m.Z));
+
 		public static string Dus => string.Join("/", _dus);
 
 		private static bool Charge(string etape) => Jeu.Pret && Maisons.Where(m => m.Etape == etape).All(m =>

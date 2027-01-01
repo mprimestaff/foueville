@@ -197,11 +197,18 @@ namespace Foueville
 				Objet(sb, j.inventory[i], r);
 				Dessin.Texte(sb, ((i + 1) % 10).ToString(), r.X + 7, r.Y + 4, Jeu.Or, 0.72f);
 			}
+			Item seconde = SecondeMain.Local.Objet;
 			if (j.selectedItem > 9 && !j.HeldItem.IsAir)
 			{
-				var r = new Rectangle(x0 - c - 14, y0, c, c);
+				var r = new Rectangle(x0 - c - 14 - (seconde.IsAir ? 0 : c + e), y0, c, c);
 				Dessin.CaseObjet(sb, r, true, 0.94f);
 				Objet(sb, j.HeldItem, r);
+			}
+			if (!seconde.IsAir)
+			{
+				var r = new Rectangle(x0 - c - 14, y0, c, c);
+				Dessin.CaseObjet(sb, r, false, 0.94f);
+				Objet(sb, seconde, r);
 			}
 
 			int y = y0 - 30;
