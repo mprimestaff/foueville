@@ -18,7 +18,7 @@ namespace Foueville
 	// Ici une vraie chaîne à maillons fins et la griffe en volume, aux couleurs du grappin, pour soi et pour les autres joueurs.
 	public class Grappins : ModSystem
 	{
-		private delegate void OrigChaine(LineScene s, Vector3 de, Vector3 a, int image, float large, float haut, float pas, float debut, Vector4 source, Color teinte);
+		private delegate int OrigChaine(LineScene s, Vector3 de, Vector3 a, int image, float large, float haut, float pas, float debut, Vector4 source, Color teinte, int maillons);
 		private delegate bool OrigImage(LineRenderer l, int type, out Vector4 source, out float large, out float haut);
 		private delegate bool HookImage(OrigImage orig, LineRenderer l, int type, out Vector4 source, out float large, out float haut);
 
@@ -33,11 +33,12 @@ namespace Foueville
 		{
 			if (Main.dedServ) return;
 			MethodInfo chaine = typeof(LineScene).GetMethod("AddChain", Jeu.Tout);
-			MonoModHooks.Add(chaine, (Action<OrigChaine, LineScene, Vector3, Vector3, int, float, float, float, float, Vector4, Color>)((orig, s, de, a, image, l, h, pas, d, src, c) =>
+			MonoModHooks.Add(chaine, (Func<OrigChaine, LineScene, Vector3, Vector3, int, float, float, float, float, Vector4, Color, int, int>)((orig, s, de, a, image, l, h, pas, d, src, c, plus) =>
 			{
 				int t = image - 1048576;
-				if (t > 0 && t < Main.projHook.Length && Main.projHook[t]) _tendus.Add((t, de, a));
-				else orig(s, de, a, image, l, h, pas, d, src, c);
+				if (t <= 0 || t >= Main.projHook.Length || !Main.projHook[t]) return orig(s, de, a, image, l, h, pas, d, src, c, plus);
+				_tendus.Add((t, de, a));
+				return 0;
 			}));
 			Protection.Brancher(typeof(EntityRenderer), "DrawCart", (Action<Action<object, VoxelWorld, Vector3, Vector3>, object, VoxelWorld, Vector3, Vector3>)((orig, soi, w, oeil, diffuse) =>
 			{
