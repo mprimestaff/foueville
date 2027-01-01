@@ -267,11 +267,40 @@ namespace FouevilleLauncher
 			return true;
 		}
 
+		// Le launcher s'appelait Foueville.exe. Il se copie sous son nouveau nom, ouvre la copie et se ferme ; la copie enlève l'ancien.
+		// On ne renomme pas le fichier ouvert : le programme y lit encore ses propres morceaux et planterait.
+		public const string AncienNom = "Foueville.exe", Nom = "MiniCorpLauncher.exe";
+		public static bool Renommer(string exe, string[] a)
+		{
+			if (string.IsNullOrEmpty(exe) || !Path.GetFileName(exe).Equals(AncienNom, StringComparison.OrdinalIgnoreCase)) return false;
+			string neuf = Path.Combine(Path.GetDirectoryName(exe), Nom), essai = neuf + ".copie";
+			if (File.Exists(neuf)) return false;
+			try
+			{
+				File.Copy(exe, essai, true);
+				File.Move(essai, neuf);
+				Process.Start(new ProcessStartInfo(neuf, a.Contains("--maj") ? "--maj --renomme" : "--renomme") { UseShellExecute = false });
+				return true;
+			}
+			catch (Exception)
+			{
+				foreach (string f in new[] { essai, neuf }) try { File.Delete(f); } catch (Exception) { }
+				return false;
+			}
+		}
+
 		public static async Task Balayer(string exe)
 		{
-			for (int i = 0; i < 10 && File.Exists(exe + ".ancien"); i++)
+			var restes = new List<string> { exe + ".ancien" };
+			if (Path.GetFileName(exe) == Nom)
 			{
-				try { File.Delete(exe + ".ancien"); } catch (Exception) { }
+				string vieux = Path.Combine(Path.GetDirectoryName(exe), AncienNom);
+				restes.Add(vieux + ".ancien");
+				if (Environment.GetCommandLineArgs().Contains("--renomme")) restes.Add(vieux);
+			}
+			for (int i = 0; i < 10 && restes.Any(File.Exists); i++)
+			{
+				foreach (string f in restes) try { File.Delete(f); } catch (Exception) { }
 				await Task.Delay(1000);
 			}
 		}

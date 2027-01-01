@@ -22,7 +22,7 @@ namespace FouevilleLauncher
 		private static IBrush C(string h) => new SolidColorBrush(Color.Parse(h));
 		private static readonly IBrush Nuit = C("#0B0E17"), Panneau = C("#222A3D"), Creux = C("#141A28"), Clair = C("#37D5FC"), Rose = C("#E254FB"), Rouge = C("#A8383E"), Texte = C("#E6EAF2"), Pale = C("#A9B4CB");
 		private static readonly CornerRadius Coin = new(2);
-		private static readonly FontFamily Titres = new("avares://Foueville/res#Foupix600"), Corps = new("avares://Foueville/res#Founun400"), Gras = new("avares://Foueville/res#Founun700");
+		private static readonly FontFamily Titres = new("avares://MiniCorpLauncher/res#Foupix600"), Corps = new("avares://MiniCorpLauncher/res#Founun400"), Gras = new("avares://MiniCorpLauncher/res#Founun700");
 
 		public readonly Noyau N;
 		private readonly Panel _page = new();
@@ -46,7 +46,7 @@ namespace FouevilleLauncher
 		public Fenetre(Noyau n)
 		{
 			N = n;
-			Title = "Foueville";
+			Title = "MiniCorp Launcher";
 			(Width, Height, MinWidth, MinHeight) = (1080, 660, 900, 580);
 			WindowStartupLocation = WindowStartupLocation.CenterScreen;
 			Background = Nuit;
@@ -63,7 +63,7 @@ namespace FouevilleLauncher
 			var marque = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(6, 0, 0, 0) };
 			var chapeau = new LogoMini { Width = 38, Height = 25, VerticalAlignment = VerticalAlignment.Center };
 			var noms = new StackPanel();
-			noms.Children.Add(new TextBlock { FontFamily = Gras, FontSize = 15, Inlines = new Avalonia.Controls.Documents.InlineCollection { new Avalonia.Controls.Documents.Run("Mini") { Foreground = Texte }, new Avalonia.Controls.Documents.Run("Corp") { Foreground = Clair } } });
+			noms.Children.Add(new TextBlock { FontFamily = Gras, FontSize = 15, Inlines = new Avalonia.Controls.Documents.InlineCollection { new Avalonia.Controls.Documents.Run("Mini") { Foreground = Texte }, new Avalonia.Controls.Documents.Run("Corp") { Foreground = Clair }, new Avalonia.Controls.Documents.Run(" Launcher") { Foreground = Texte } } });
 			noms.Children.Add(version);
 			marque.Children.Add(chapeau);
 			marque.Children.Add(noms);
@@ -121,7 +121,7 @@ namespace FouevilleLauncher
 				Process.Start(new ProcessStartInfo(exe, "--maj") { UseShellExecute = false });
 				Close();
 			}
-			catch (UnauthorizedAccessException e) { Noyau.Noter("maj : " + e.Message); _majBarre.IsVisible = false; _majTexte.Text = "Mise à jour impossible dans ce dossier. Déplace Foueville.exe sur le bureau."; }
+			catch (UnauthorizedAccessException e) { Noyau.Noter("maj : " + e.Message); _majBarre.IsVisible = false; _majTexte.Text = "Mise à jour impossible dans ce dossier. Déplace MiniCorpLauncher.exe sur le bureau."; }
 			catch (Exception e) { Noyau.Noter("maj : " + e); _majBarre.IsVisible = false; _majTexte.Text = e is InvalidDataException or IOException ? e.Message : "Mise à jour remise à la prochaine ouverture."; }
 		}
 

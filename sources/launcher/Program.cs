@@ -30,6 +30,13 @@ namespace FouevilleLauncher
 
 	internal static class Program
 	{
-		[STAThread] private static void Main(string[] a) => AppBuilder.Configure<App>().UsePlatformDetect().StartWithClassicDesktopLifetime(a);
+		[STAThread]
+		private static void Main(string[] a)
+		{
+			if (Noyau.Renommer(Environment.ProcessPath, a)) return;
+			Ouvrir(a);
+		}
+
+		private static void Ouvrir(string[] a) => AppBuilder.Configure<App>().UsePlatformDetect().StartWithClassicDesktopLifetime(a);
 	}
 }
