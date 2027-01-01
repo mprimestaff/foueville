@@ -181,7 +181,7 @@ namespace FouevilleLauncher
 			foreach (ModInfo m in Liste.mods.Where(m => !m.joueur))
 			{
 				string but = Path.Combine(Mods, m.nom + ".tmod");
-				if (File.Exists(but) && Comparer(VersionDe(but), m.version) >= 0) continue;
+				if (File.Exists(but) && (m.sha256 == "" || Empreinte(File.ReadAllBytes(but)) == m.sha256.ToLowerInvariant())) continue; // exactement la version du serveur
 				byte[] d = null;
 				if (m.nom == "Foueville" && Empreinte(Ressource("Foueville.tmod")) == m.sha256.ToLowerInvariant()) d = Ressource("Foueville.tmod");
 				else if (Uri.TryCreate(m.url, UriKind.Absolute, out Uri u) && u.Scheme == "https")
@@ -199,6 +199,9 @@ namespace FouevilleLauncher
 				try { File.Move(t, but, true); }
 				catch (IOException) { File.Delete(t); throw new IOException("Ferme Foueville avant de le mettre à jour."); }
 			}
+			// Un mod ajouté par le joueur et pris dans l'atelier Steam : on en garde une copie ici.
+			foreach (ModInfo m in Liste.mods.Where(m => m.joueur && Actif(m)))
+				if (OuEst(m) is { } la && Path.GetFullPath(Path.GetDirectoryName(la)) != Path.GetFullPath(Mods)) File.Copy(la, Path.Combine(Mods, m.nom + ".tmod"), true);
 			var actifs = Liste.mods.Where(m => Actif(m) && OuEst(m) != null).Select(m => m.nom).ToList();
 			File.WriteAllText(Path.Combine(Mods, "enabled.json"), JsonSerializer.Serialize(actifs));
 		}
@@ -314,7 +317,11 @@ namespace FouevilleLauncher
 		public ProcessStartInfo Commande(bool serveur)
 		{
 			var i = new ProcessStartInfo("cmd.exe") { WorkingDirectory = Jeu, UseShellExecute = false, CreateNoWindow = true };
-			string a = $"/c start-tModLoader.bat -tmlsavedirectory \"{Instance}\"";
+			// Steam met les mods à jour tout seul, et tModLoader prend toujours le plus récent : un 3D Terraria plus neuf que celui du serveur empêche Foueville de se charger.
+			// On lui montre donc un atelier vide : seuls les mods du dossier de Foueville comptent.
+			string vide = Path.Combine(Instance, "SansAtelier");
+			Directory.CreateDirectory(vide);
+			string a = $"/c start-tModLoader.bat -tmlsavedirectory \"{Instance}\" -steamworkshopfolder \"{vide}\"";
 			if (serveur && !Regex.IsMatch(Liste.serveur.adresse, @"^[A-Za-z0-9.\-]{1,253}$")) throw new InvalidDataException("L'adresse du serveur n'est pas valide.");
 			i.Arguments = a;
 			return i;

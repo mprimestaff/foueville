@@ -35,7 +35,7 @@ namespace FouevilleLauncher
 		private readonly StackPanel _maj = new() { Spacing = 8, Margin = new Thickness(6, 0, 0, 18), IsVisible = false };
 		private readonly TextBlock _majTexte = T("", 13, Texte);
 		private readonly BarreBlocs _majBarre = new(.53) { HorizontalAlignment = HorizontalAlignment.Left };
-		private bool _aJoue;
+		private bool _aJoue, _seMetAJour;
 		private bool _occupe, _charge;
 		private string _defaut = "";
 		private bool? _serveurVu;
@@ -107,6 +107,7 @@ namespace FouevilleLauncher
 		{
 			if (N.LauncherAJour || !OperatingSystem.IsWindows()) return;
 			_maj.IsVisible = true;
+			_seMetAJour = true;
 			Avancer(0);
 			try
 			{
@@ -123,6 +124,7 @@ namespace FouevilleLauncher
 			}
 			catch (UnauthorizedAccessException e) { Noyau.Noter("maj : " + e.Message); _majBarre.IsVisible = false; _majTexte.Text = "Mise à jour impossible dans ce dossier. Déplace MiniCorpLauncher.exe sur le bureau."; }
 			catch (Exception e) { Noyau.Noter("maj : " + e); _majBarre.IsVisible = false; _majTexte.Text = e is InvalidDataException or IOException ? e.Message : "Mise à jour remise à la prochaine ouverture."; }
+			finally { _seMetAJour = false; }
 		}
 
 		private void Avancer(int p) { _majTexte.Text = $"Mise à jour du launcher : {p} %"; _majBarre.Part = p / 100f; }
@@ -340,6 +342,7 @@ namespace FouevilleLauncher
 		private async void Lancer(bool serveur)
 		{
 			if (_occupe) return;
+			if (_seMetAJour) { Dire("Le launcher se met à jour. Il redémarre dans un instant, puis tu pourras jouer."); return; }
 			_occupe = true;
 			try
 			{
