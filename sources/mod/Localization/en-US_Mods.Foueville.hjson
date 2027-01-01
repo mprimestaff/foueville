@@ -1,4 +1,6 @@
 Keybinds: {
+	Parler.DisplayName: Push to talk
+	ParlerFaction.DisplayName: Talk to faction
 	MenuJeu.DisplayName: Foueville menu
 	Zoom.DisplayName: Zoom
 	ListeJoueurs.DisplayName: Player list
@@ -14,6 +16,36 @@ Keybinds: {
 Configs: {
 	Reglages: {
 		DisplayName: Foueville
+
+		Voix: {
+			Label: Proximity voice chat
+			Tooltip: Hear nearby players
+		}
+
+		VoixContinue: {
+			Label: Voice activation
+			Tooltip: The mic opens when you speak
+		}
+
+		VolumeVoix: {
+			Label: Voice volume
+			Tooltip: 0 to 200%
+		}
+
+		SeuilVoix: {
+			Label: Mic threshold
+			Tooltip: Level that opens the mic
+		}
+
+		JoueursCoupes: {
+			Label: Muted players
+			Tooltip: You no longer hear them
+		}
+
+		Micro: {
+			Label: Chosen mic
+			Tooltip: Empty: Windows default
+		}
 
 		BarreMinecraft: {
 			Label: Minecraft-style hotbar
@@ -88,6 +120,21 @@ Configs: {
 		InventaireMinecraft: {
 			Label: Minecraft-style inventory
 			Tooltip: Centred, with the recipe book
+		}
+
+		Palier: {
+			Label: Palier
+			Tooltip: ""
+		}
+
+		PalierAuto: {
+			Label: Palier Auto
+			Tooltip: ""
+		}
+
+		PleinEcran: {
+			Label: Plein Ecran
+			Tooltip: ""
 		}
 	}
 }

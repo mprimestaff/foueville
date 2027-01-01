@@ -35,8 +35,18 @@ namespace Foueville
 		[DefaultValue(true)] public bool ReperesEcran { get; set; } = true;
 		[DefaultValue(true)] public bool Reassort { get; set; } = true;
 		[DefaultValue(true)] public bool ClavierAuto { get; set; } = true;
+		[DefaultValue(true)] public bool Voix { get; set; } = true;
+		[DefaultValue(false)] public bool VoixContinue { get; set; }
+		[DefaultValue(100)] [Range(0, 200)] public int VolumeVoix { get; set; } = 100;
+		[DefaultValue(40)] [Range(5, 90)] public int SeuilVoix { get; set; } = 40;
+		[DefaultValue("")] public string Micro { get; set; } = "";
+		public System.Collections.Generic.List<string> JoueursCoupes { get; set; } = new();
+		[DefaultValue(3)] [Range(0, 3)] public int Palier { get; set; } = 3;
+		[DefaultValue(true)] public bool PalierAuto { get; set; } = true;
+		[DefaultValue(true)] public bool PleinEcran { get; set; } = true;
 
 		public static Reglages Moi => ModContent.GetInstance<Reglages>();
+		public static void Garder() { try { Moi.SaveChanges(); } catch (System.Exception e) { Foueville.Moi.Logger.Warn("Réglages : " + e.Message); } }
 	}
 
 	// Barre d'objets, cœurs, mana, défense, bandeaux et écran F3.
@@ -159,6 +169,8 @@ namespace Foueville
 				{
 					Bandeaux(sb);
 					if (!Main.LocalPlayer.dead) Confort.Dessiner(sb);
+					Voix.Dessiner(sb);
+					Golf.Dessiner(sb);
 				}
 				if (F3 && !Main.playerInventory)
 					DessinerF3(sb);

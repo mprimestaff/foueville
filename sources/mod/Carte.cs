@@ -6,6 +6,7 @@ using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using Terraria;
 using Terraria.GameInput;
+using Terraria.ID;
 using Terraria.ModLoader;
 using TerraVoxel.Core;
 using TerraVoxel.Net.Game;
@@ -72,6 +73,8 @@ namespace Foueville
 			foreach (Morceau m in _morceaux.Values) m.Jeter();
 			_morceaux.Clear();
 			_iles.Clear();
+			_solsVus.Clear();
+			_generateur = null;
 			_memoire = null;
 		}
 
@@ -469,11 +472,13 @@ namespace Foueville
 			public int BlocI, YI, Dessous; // l'île volante au-dessus, s'il y en a une
 		}
 
-		private static readonly Dictionary<(int, int), (int dessous, int bloc, int y)> _iles = new(); // dessous = int.MinValue : pas une île
-		private static readonly Queue<(int x, int z)> _file = new();
+		private static readonly Dictionary<(int, int), (int dessous, int bloc, int y)> _iles = new(); // dessous = int.MinValue : posé au sol
+		private static readonly Dictionary<(int, int), int> _solsVus = new();
 		private static readonly (int x, int z)[] Autour = { (1, 0), (-1, 0), (0, 1), (0, -1) };
+		private static TerrainGenerator _generateur;
+		private static Func<int, int, int, bool> _auDessous; // le jeu sait où il a placé ses îles et ses nuages
 
-		// La mémoire de la carte ne garde que le bloc le plus haut. Sous une île volante, on cherche son dessous et le vrai sol.
+		// La mémoire de la carte ne garde que le bloc le plus haut. Sous une île volante, il faut retrouver son dessous et le vrai sol.
 		private static Lu LireCase(VoxelWorld w, int x, int z)
 		{
 			var c = new Lu();
@@ -482,13 +487,12 @@ namespace Foueville
 			c.La = c.SolConnu = true;
 			if (c.Y < _base0 - 30) // gouffre : on le montre sombre et peu profond, sinon son bord devient un grand pilier
 				(c.Y, c.Eau) = (_base0 - 30, 0);
-			if (c.Y < _base0 + 25)
+			if (c.Y < 60)
 				return c;
-			if (!_iles.TryGetValue((x, z), out var f))
+			if (!_iles.TryGetValue((x, z), out var f) || f.y > c.Y)
 			{
-				Chercher(w, x, z);
-				if (!_iles.TryGetValue((x, z), out f))
-					return c;
+				f = Flotte(w, x, z, c.Bloc, c.Y);
+				_iles[(x, z)] = f;
 			}
 			if (f.dessous == int.MinValue)
 				return c;
@@ -497,105 +501,63 @@ namespace Foueville
 			return c;
 		}
 
-		// On suit le terrain de proche en proche. S'il redescend doucement jusqu'au sol, c'est une montagne. S'il s'arrête net tout autour, c'est une île.
-		private static void Chercher(VoxelWorld w, int x0, int z0)
+		private static int _nuage = -1, _pluie = -1;
+		private static bool Nuage(int b) => b == _nuage || b == _pluie;
+		private static int _feuille = -1, _acajou = -1;
+		private static bool Cime(int b) => b == _feuille || b == _acajou; // le feuillage des arbres géants
+
+		private static void Relier()
 		{
-			var vus = new Dictionary<(int, int), int>();
-			_file.Clear();
-			bool arbre0 = _memoire.TryCell(x0, z0, out int b0, out int y0, out int _) && Arbre(b0);
-			if (arbre0) // un arbre : on part du sol à côté
+			TerrainGenerator g = Jeu.G?.World?.Generator ?? NetGlue.Server?.World.Generator;
+			if (g == _generateur) return;
+			_generateur = g;
+			_auDessous = (Func<int, int, int, bool>)typeof(TerrainGenerator).GetMethod("IslandOver", Jeu.Tout).CreateDelegate(typeof(Func<int, int, int, bool>), g);
+			var bloc = typeof(TerrainGenerator).GetMethod("Block", Jeu.Tout);
+			Type sorte = bloc.GetParameters()[0].ParameterType;
+			int N(string q) => Convert.ToInt32(bloc.Invoke(g, new[] { Enum.Parse(sorte, q) }));
+			(_nuage, _pluie, _feuille, _acajou) = (N("Cloud"), N("RainCloud"), N("LeafBlock"), N("MahoganyLeaves"));
+		}
+
+		private static bool Volante(int x, int z)
+		{
+			Relier();
+			return _auDessous(x, z, 3);
+		}
+
+		private static (int dessous, int bloc, int y) Flotte(VoxelWorld w, int x, int z, int bloc, int y)
+		{
+			bool vole = Volante(x, z) || Nuage(bloc) || Cime(bloc), la = w != null && w.IsLoaded(x, z);
+			if (!vole && (!la || y < _base0 + 15)) return (int.MinValue, 0, int.MinValue);
+			int sol = _generateur.HeightAt(x, z);
+			if (y < sol + 14) return (int.MinValue, 0, int.MinValue);
+			int dessous = int.MinValue;
+			if (la) // on voit la vraie épaisseur
+				for (int bas = y, vide = 0; bas > sol; bas--)
+				{
+					vide = w.GetBlock(x, bas, z) == 0 ? vide + 1 : 0;
+					if (vide >= 8) { dessous = bas + 8; break; }
+				}
+			if ((!vole || la && Cime(bloc)) && dessous == int.MinValue) return (int.MinValue, 0, int.MinValue); // une tour, un tronc ou une montagne
+			if (dessous == int.MinValue) // pas chargé : plus épais au milieu qu'au bord
 			{
-				bool trouve = false;
-				for (int r = 1; r <= 3 && !trouve; r++)
-					foreach (var (dx, dz) in Autour)
-						if (_memoire.TryCell(x0 + dx * r, z0 + dz * r, out int b, out int y, out int _) && !Arbre(b) && y > _base0 + 25)
-						{
-							if (_iles.TryGetValue((x0 + dx * r, z0 + dz * r), out var deja))
-							{
-								_iles[(x0, z0)] = deja;
-								return;
-							}
-							_file.Enqueue((x0 + dx * r, z0 + dz * r));
-							vus[(x0 + dx * r, z0 + dz * r)] = y;
-							trouve = true;
-							break;
-						}
-				if (!trouve)
-				{
-					_iles[(x0, z0)] = (int.MinValue, 0, 0);
-					return;
-				}
-			}
-			else
-			{
-				_file.Enqueue((x0, z0));
-				vus[(x0, z0)] = y0;
-			}
-			int chutes = 0, solY = 0, solBloc = 0;
-			bool montagne = false;
-			while (_file.Count > 0 && vus.Count < 9000)
-			{
-				var (x, z) = _file.Dequeue();
-				int y = vus[(x, z)];
-				if (y < _base0 + 15)
-				{
-					montagne = true;
-					break;
-				}
-				foreach (var (dx, dz) in Autour)
-				{
-					int nx = x + dx, nz = z + dz;
-					if (vus.ContainsKey((nx, nz)) || !_memoire.TryCell(nx, nz, out int b, out int ny, out int _))
-						continue;
-					if (Arbre(b)) // on saute par-dessus les troncs
-					{
-						(nx, nz) = (nx + dx, nz + dz);
-						if (vus.ContainsKey((nx, nz)) || !_memoire.TryCell(nx, nz, out b, out ny, out int _) || Arbre(b))
-							continue;
-					}
-					if (Math.Abs(ny - y) <= 5)
-					{
-						vus[(nx, nz)] = ny;
-						_file.Enqueue((nx, nz));
-					}
-					else if (ny < y - 12)
-					{
-						chutes++;
-						solY += Math.Max(ny, _base0 - 30);
-						solBloc = b;
-					}
-				}
-			}
-			montagne |= chutes == 0 || chutes < 6 && vus.Values.Max() < _base0 + 60;
-			int sy = chutes > 0 ? solY / chutes : _base0;
-			foreach (var ((x, z), y) in vus)
-			{
-				if (montagne)
-				{
-					_iles[(x, z)] = (int.MinValue, 0, 0);
-					continue;
-				}
-				if (w.IsLoaded(x, z))
-				{
-					int vide = 0, bas = y;
-					for (; bas > _base0 - 20 && vide < 8; bas--)
-						vide = w.GetBlock(x, bas, z) == 0 ? vide + 1 : 0;
-					if (vide >= 8)
-					{
-						int sol = bas;
-						while (sol > _base0 - 30 && w.GetBlock(x, sol, z) == 0) sol--;
-						int bl = w.GetBlock(x, sol, z);
-						_iles[(x, z)] = (bas + 9, bl == 0 ? solBloc : bl, sol);
-						continue;
-					}
-				}
-				// Pas chargé : plus épais au milieu qu'au bord.
 				int e = 0;
-				while (e < 5 && vus.ContainsKey((x + e + 1, z)) && vus.ContainsKey((x - e - 1, z)) && vus.ContainsKey((x, z + e + 1)) && vus.ContainsKey((x, z - e - 1))) e++;
-				_iles[(x, z)] = (y - 3 - e * 2, solBloc, sy);
+				bool Haut(int a, int b) => _memoire.TryCell(a, b, out int _, out int h, out int _) && h > sol + 14;
+				while (e < 5 && Haut(x + e + 1, z) && Haut(x - e - 1, z) && Haut(x, z + e + 1) && Haut(x, z - e - 1)) e++;
+				dessous = y - 3 - e * 2;
 			}
-			if (arbre0)
-				_iles[(x0, z0)] = _iles.TryGetValue(vus.Keys.First(), out var v) ? v : (int.MinValue, 0, 0);
+			return (Math.Max(dessous, sol + 4), SolAutour(x, z, sol), sol);
+		}
+
+		// Le sol sous l'île prend la couleur de ce qu'on voit juste à côté.
+		private static int SolAutour(int x, int z, int sol)
+		{
+			var k = (x >> 3, z >> 3);
+			if (_solsVus.TryGetValue(k, out int b)) return b;
+			for (int r = 8; r <= 160; r += 8)
+				foreach (var (dx, dz) in Autour)
+					if (_memoire.TryCell(x + dx * r, z + dz * r, out b, out int h, out int eau) && eau == 0 && !Arbre(b) && h < sol + 14 && !Nuage(b) && !Cime(b) && !Volante(x + dx * r, z + dz * r))
+						return _solsVus[k] = b;
+			return 1;
 		}
 
 		private static void Batir(GraphicsDevice g, Morceau m, int mx, int mz, int pas)
@@ -694,7 +656,7 @@ namespace Foueville
 		{
 			if (y == haut && !arbre)
 				return sol;
-			if (charge && y > haut - 24)
+			if (charge && y > haut - 90)
 			{
 				byte b = w.GetBlock(x, y, z);
 				if (b != 0 && b != 7)

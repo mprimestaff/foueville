@@ -1,3 +1,5 @@
 Textures des outils et des épées : dessins de ARoachIFoundOnMyPillow, « 16x16 RPG Items (DB32) », opengameart.org, licence CC0.
 Marteaux : dessin de Shade, « 16x16 Weapon RPG Icons », opengameart.org, licence CC0.
 Les couleurs ont été changées pour les métaux de Terraria.
+
+Le chat vocal utilise Concentus 2.2.2 (Logan Stromberg) et Opus (Skype Limited, Xiph.Org, CSIRO, Microsoft et autres), licence BSD à 3 clauses : voir lib/LICENCE-Concentus.txt.

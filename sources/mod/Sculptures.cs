@@ -19,7 +19,7 @@ namespace Foueville
 	// Chaque bête est posée en direct, image par image, puis envoyée à la carte graphique : pas d'images d'animation figées.
 	public class Sculptures : ModSystem
 	{
-		internal enum Piece : byte { Autre, Tete, Bras, Coude, Jambe, Genou, Avant, Arriere, Jarret, Aile, Queue, Queue2, Cape, Croc, Dard, Elytre, Robe, Langue, Machoire, MachoireHaut, MachoireBas, Nerf, Roue }
+		internal enum Piece : byte { Autre, Tete, Bras, Coude, Jambe, Genou, Avant, Arriere, Jarret, Aile, Queue, Queue2, Cape, Croc, Dard, Elytre, Robe, Langue, Machoire, MachoireHaut, MachoireBas, Nerf, Roue, Couronne, Lame }
 
 		internal class Modele
 		{
@@ -30,6 +30,11 @@ namespace Foueville
 			public Piece[] Sorte; public sbyte[] Parent; public float[] Cote; public int[] Rang; public Vector3[] Pivot;
 			public sbyte[] G; public Vector3[] P, Norm; public Vector2[] T;
 			public Texture2D Texture;
+			public string[] Noms;
+			public object Fixe; // modèle rangé une fois pour toutes dans la carte graphique, une tranche par pièce
+			public VertexBuffer Sommets;
+			public int[] Tranches;
+			public bool Lourd => N > 700;
 			public bool Vole => Allure == "vole";
 			public bool Flotte => Allure == "flotte";
 			public bool Quatre, Insecte, APattes;
@@ -116,17 +121,18 @@ namespace Foueville
 			m.Pixels = new byte[m.L * m.H * 4];
 			for (int i = 0; i < m.L * m.H; i++) BitConverter.TryWriteBytes(m.Pixels.AsSpan(i * 4), pal[pal.Length <= 256 ? r.ReadByte() : r.ReadUInt16()]);
 			int g = r.ReadByte();
+			m.Noms = new string[g];
 			(m.Sorte, m.Parent, m.Cote, m.Rang, m.Pivot) = (new Piece[g], new sbyte[g], new float[g], new int[g], new Vector3[g]);
 			for (int i = 0; i < g; i++)
 			{
-				string n = S();
+				string n = m.Noms[i] = S();
 				m.Pivot[i] = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
 				m.Parent[i] = r.ReadSByte();
 				bool cote = n.Length > 2 && n != "dard" && !n.StartsWith("nerf") && (n[^1] == 'g' || n[^1] == 'd');
 				m.Cote[i] = cote && n[^1] == 'd' ? -1f : 1f;
 				if (n.StartsWith("nerf")) { m.Rang[i] = n[^1] - '0'; n = "nerf"; }
 				if (cote) n = n[..^1];
-				m.Sorte[i] = n switch { "tete" => Piece.Tete, "bras" => Piece.Bras, "coude" => Piece.Coude, "jambe" => Piece.Jambe, "genou" => Piece.Genou, "av" => Piece.Avant, "ar" => Piece.Arriere, "jarret" => Piece.Jarret, "aile" => Piece.Aile, "queue" => Piece.Queue, "queue2" => Piece.Queue2, "cape" => Piece.Cape, "croc" => Piece.Croc, "dard" => Piece.Dard, "elytre" => Piece.Elytre, "robe" => Piece.Robe, "langue" => Piece.Langue, "machoire" => Piece.Machoire, "machoireh" => Piece.MachoireHaut, "machoireb" => Piece.MachoireBas, "nerf" => Piece.Nerf, "roueav" or "rouear" => Piece.Roue, _ => Piece.Autre };
+				m.Sorte[i] = n switch { "tete" => Piece.Tete, "couronne" => Piece.Couronne, "lame" => Piece.Lame, "bras" => Piece.Bras, "coude" => Piece.Coude, "jambe" => Piece.Jambe, "genou" => Piece.Genou, "av" => Piece.Avant, "ar" => Piece.Arriere, "jarret" => Piece.Jarret, "aile" => Piece.Aile, "queue" => Piece.Queue, "queue2" => Piece.Queue2, "cape" => Piece.Cape, "croc" => Piece.Croc, "dard" => Piece.Dard, "elytre" => Piece.Elytre, "robe" => Piece.Robe, "langue" => Piece.Langue, "machoire" => Piece.Machoire, "machoireh" => Piece.MachoireHaut, "machoireb" => Piece.MachoireBas, "nerf" => Piece.Nerf, "roueav" or "rouear" => Piece.Roue, _ => Piece.Autre };
 			}
 			m.Quatre = m.Sorte.Contains(Piece.Avant);
 			m.Insecte = m.Allure == "insecte";
@@ -159,6 +165,8 @@ namespace Foueville
 			public object Corps;
 			public DynamicVertexBuffer Faces;
 			public VertexPositionColorTexture[] Liste;
+			public Matrix[] Places;
+			public Matrix Tout;
 		}
 
 		private static readonly List<Suivi> _suivis = new();
@@ -225,6 +233,8 @@ namespace Foueville
 			float m = a.Marche * (1f - a.Air * 0.7f), r = 1f - m, ampl = 26f + 16f * a.Course;
 			// Coup : armer (vers l'arrière), frapper vite, revenir doucement.
 			float arme = Pic(a.Coup, 0f, 0.28f, 0.42f), frappe = Pic(a.Coup, 0.3f, 0.46f, 1f);
+			// Les boss rugissent de temps en temps : la tête se lève, la gueule s'ouvre en grand et tremble.
+			float cycle = (a.T * 0.13f + a.H) % 1f, rugit = a.M.Lourd && a.Coup < 0f ? Pic(cycle, 0.80f, 0.86f, 0.99f) : 0f, tremble = rugit * MathF.Sin(a.T * 46f), force = a.M.Lourd ? 1.7f : 1f;
 			switch (p)
 			{
 				case Piece.Jambe:
@@ -269,6 +279,11 @@ namespace Foueville
 					{
 						// Le battement descend plus vite qu'il ne remonte.
 						float w = a.T * (a.M.Haut * a.M.Echelle < 34f ? 26f : a.M.Haut * a.M.Echelle < 70f ? 11f : 6.2f) + a.H * 6f;
+						if (a.M.Nom == "imper")
+						{
+							float v = a.T * 5.2f + a.H * 6f;
+							return new(c * 3f * MathF.Sin(v * 0.5f), c * (6f + (17f + 9f * a.Marche) * MathF.Sin(v)), 4f * MathF.Cos(v));
+						}
 						float bat = MathF.Sin(w + 0.45f * MathF.Sin(w));
 						return new(c * (13f + (27f + 8f * a.Marche) * bat), c * (-8f * MathF.Cos(w) - 10f * a.Marche), 6f * MathF.Cos(w));
 					}
@@ -278,12 +293,19 @@ namespace Foueville
 				case Piece.Tete:
 				{
 					float curieux = MathF.Sin(a.T * 0.43f + a.H * 20f) * MathF.Sin(a.T * 0.19f + a.H * 11f);
-					return new(3f * MathF.Sin(a.T * 0.7f + a.H * 8f) * r + a.Touche * 10f, a.Tete + 20f * curieux * r * (Math.Abs(a.Tete) < 1f ? 1f : 0.15f), a.Nuque + 1.8f * souffle * r + m * 3f * MathF.Sin(2f * t) + arme * 14f - frappe * 24f + a.Touche * 16f);
+					return new(3f * MathF.Sin(a.T * 0.7f + a.H * 8f) * r + a.Touche * 10f, a.Tete + 20f * curieux * r * (Math.Abs(a.Tete) < 1f ? 1f : 0.15f), a.Nuque + 1.8f * souffle * r + rugit * 15f + tremble * 1.6f + (arme * 10f - frappe * 15f) * (a.M.Lourd ? 1f : 0f) + m * 3f * MathF.Sin(2f * t) + arme * 14f - frappe * 24f + a.Touche * 16f);
 				}
+				case Piece.Couronne:
+				{
+					// Elle ballotte avec un temps de retard sur la gelée et se soulève quand il retombe.
+					float w = a.T * 4.6f + a.H * 8f - 0.9f;
+					return new(4f * MathF.Sin(w * 0.5f) + a.Virage * 2f, 0, 3.5f * MathF.Sin(w) - MathHelper.Clamp(a.Montee, -12f, 12f) * 0.9f + frappe * 9f);
+				}
+				case Piece.Lame: return new(0, 0, -(a.T * (900f + 500f * frappe)) % 360f);
 				case Piece.Machoire: return new(0, 0, -2.5f - 2f * souffle - arme * 30f + frappe * 4f - a.Touche * 16f);
-				case Piece.MachoireHaut: return new(0, 0, 3f + 4f * souffle + arme * 26f - frappe * 14f + a.Touche * 10f + m * 6f * MathF.Abs(s));
-				case Piece.MachoireBas: return new(0, 0, -3f - 4f * souffle - arme * 22f + frappe * 9f - a.Touche * 10f - m * 4f * MathF.Abs(s));
-				case Piece.Langue: return new(4f * MathF.Sin(a.T * 2.3f), 9f * MathF.Sin(a.T * 1.7f + a.H * 3f), 6f * MathF.Sin(a.T * 3.1f) + m * 8f * s);
+				case Piece.MachoireHaut: return new(tremble * 1.2f, 0, 3f + 4f * souffle + rugit * 17f + arme * 26f * force - frappe * 14f + a.Touche * 10f + m * 6f * MathF.Abs(s));
+				case Piece.MachoireBas: return new(tremble * 1.2f, 0, -3f - 4f * souffle - rugit * 24f - arme * 22f * force + frappe * 9f - a.Touche * 10f - m * 4f * MathF.Abs(s));
+				case Piece.Langue: return new(4f * MathF.Sin(a.T * 2.3f) + tremble * 5f, 9f * MathF.Sin(a.T * 1.7f + a.H * 3f), 6f * MathF.Sin(a.T * 3.1f) + m * 8f * s);
 				case Piece.Queue: return new(0, -a.Virage * 7f + (10f + 10f * m) * MathF.Sin(a.M.Flotte ? a.T * 5f : m > 0.3f ? t : a.T * 2.1f + a.H * 5f), 3f * souffle - 8f * a.Course - a.Montee * 1.2f + arme * 12f);
 				case Piece.Queue2: return new(0, -a.Virage * 9f + (13f + 11f * m) * MathF.Sin((a.M.Flotte ? a.T * 5f : m > 0.3f ? t : a.T * 2.1f + a.H * 5f) - 1.1f), 5f * MathF.Sin(a.T * 1.9f + a.H * 6f - 0.8f));
 				case Piece.Cape: return new(2f * MathF.Sin(a.T * 1.3f), 0, -3f + 2.5f * souffle - m * (20f + 26f * a.Course) + m * 5f * MathF.Sin(2f * t) + MathHelper.Clamp(a.Montee, -10f, 4f) * 5f);
@@ -295,7 +317,9 @@ namespace Foueville
 				{
 					// Une onde qui court de tentacule en tentacule, traînée vers l'arrière par la vitesse.
 					float w = a.T * 2.7f + rang * 0.95f + a.H * 9f;
-					return new(11f * MathF.Sin(w) + a.Virage * 3f, 9f * MathF.Sin(w * 0.8f + 1f), 11f * MathF.Cos(w) - m * 20f + a.Montee * 1.5f + frappe * 24f * MathF.Sin(rang * 2f));
+					float vif = a.M.Lourd ? 1.35f + rugit : 1f;
+					if (a.M.Nom == "imper") return new((rang == 0 ? 1f : -1f) * (4f + 3f * MathF.Sin(a.T * 1.7f + a.H * 9f)) + a.Virage * 2f, 0, 3f * MathF.Sin(a.T * 1.3f + rang) - m * 14f + a.Montee * 0.9f); // la robe ondule, elle ne se tord pas
+					return new(11f * vif * MathF.Sin(w) + a.Virage * 3f, 9f * vif * MathF.Sin(w * 0.8f + 1f), 11f * vif * MathF.Cos(w) - m * 20f + a.Montee * 1.5f + frappe * 24f * MathF.Sin(rang * 2f));
 				}
 				case Piece.Roue: return new(0, 0, -a.Pas * 360f);
 			}
@@ -344,15 +368,64 @@ namespace Foueville
 
 		private static readonly Matrix[] _pieces = new Matrix[64];
 
-		private static int Poser(in Allure a, in Matrix vers, bool cavalier, float plafond, ref VertexPositionColorTexture[] l)
+		// La place de chaque pièce ; renvoie celle du corps.
+		private static Matrix Placer(in Allure a, in Matrix vers, bool cavalier, Matrix[] pieces)
 		{
 			Modele m = a.M;
 			Matrix tout = Ensemble(in a, cavalier) * vers;
 			for (int i = 0; i < m.Sorte.Length; i++)
 			{
 				Matrix q = Matrix.CreateTranslation(-m.Pivot[i]) * Tourne(Geste(m.Sorte[i], m.Cote[i], m.Rang[i], in a)) * Matrix.CreateTranslation(m.Pivot[i]);
-				_pieces[i] = m.Parent[i] >= 0 ? q * _pieces[m.Parent[i]] : q * tout;
+				pieces[i] = m.Parent[i] >= 0 ? q * pieces[m.Parent[i]] : q * tout;
 			}
+			return tout;
+		}
+
+		// Les gros modèles sont envoyés une seule fois à la carte graphique : ensuite, seules les places des pièces changent.
+		private static void Ranger(Modele m)
+		{
+			GraphicsDevice g = Main.instance.GraphicsDevice;
+			if (m.Fixe != null && !m.Sommets.IsDisposed && !((Texture2D)Champ("Texture").GetValue(m.Fixe)).IsDisposed) return;
+			// Les pièces pleines d'abord, la gelée transparente en dernier.
+			int Ordre(int k) => k >= 0 && m.Noms[k] == "gel" ? 1 : 0;
+			var ordre = Enumerable.Range(-1, m.Sorte.Length + 1).Where(k => Array.IndexOf(m.G, (sbyte)k) >= 0).OrderBy(Ordre).ToArray();
+			var l = new VertexPositionColorTexture[m.N * 4];
+			var debut = new int[ordre.Length]; var nb = new int[ordre.Length];
+			int n = 0;
+			for (int o = 0; o < ordre.Length; o++)
+			{
+				debut[o] = n;
+				for (int f = 0; f < m.N; f++)
+				{
+					if (m.G[f] != ordre[o]) continue;
+					Vector3 no = m.Norm[f];
+					float c = (no.Y > 0f ? 0.86f + 0.14f * no.Y : 0.86f + 0.24f * no.Y) - 0.07f * MathF.Abs(no.X);
+					byte b = (byte)MathHelper.Clamp(c * 255f, 0f, 255f);
+					for (int v = 0; v < 4; v++) l[n++] = new VertexPositionColorTexture(m.P[f * 4 + v], new Color(b, b, b, (byte)255), m.T[f * 4 + v]);
+				}
+				nb[o] = (n - debut[o]) / 4;
+			}
+			m.Sommets?.Dispose();
+			m.Sommets = new DynamicVertexBuffer(g, VertexPositionColorTexture.VertexDeclaration, l.Length, BufferUsage.WriteOnly);
+			m.Sommets.SetData(l);
+			object corps = Activator.CreateInstance(_corps, true);
+			Champ("Vertices").SetValue(corps, m.Sommets);
+			Champ("Texture").SetValue(corps, m.Image());
+			Champ("First").SetValue(corps, debut);
+			Champ("Quads").SetValue(corps, nb);
+			Champ("Height").SetValue(corps, Enumerable.Repeat(m.Haut, nb.Length).ToArray());
+			Champ("HalfWidth").SetValue(corps, m.Rayon);
+			Champ("Reach").SetValue(corps, m.Rayon * 1.5f);
+			Champ("Plan").SetValue(corps, (byte)5);
+			Champ("FrameWidth").SetValue(corps, m.L);
+			Champ("FrameHeight").SetValue(corps, m.H);
+			(m.Fixe, m.Tranches) = (corps, ordre);
+		}
+
+		private static int Poser(in Allure a, in Matrix vers, bool cavalier, float plafond, ref VertexPositionColorTexture[] l)
+		{
+			Modele m = a.M;
+			Matrix tout = Placer(in a, in vers, cavalier, _pieces);
 			if (l == null || l.Length < m.N * 4) l = new VertexPositionColorTexture[m.N * 4];
 			int n = 0;
 			float inv = 1f / new Vector3(vers.M21, vers.M22, vers.M23).Length();
@@ -415,12 +488,17 @@ namespace Foueville
 		private static object Couronne(object soi) =>
 			_accessoires?.GetValue(soi) is System.Collections.IDictionary d && d.Contains("Extra_39") ? d["Extra_39"] : null;
 
+		private static readonly HashSet<int> Pleins = new() { 50, 4, 13, 14, 15, 266, 222, 35, 36, 68, 125, 126, 134, 135, 136, 127, 128, 129, 130, 131, 262, 263, 264, 245, 246, 247, 248, 249, 370, 668, 439, 440, 636 };
+
 		private static void Corps(OrigCorps orig, object soi, object corps, int image, Matrix place, Vector3 couleur, float opacite)
 		{
 			// Le Roi Slime sculpté porte déjà sa couronne : celle du mod ferait doublon.
 			if (corps != null && Reglages.Moi.Sculptures && Couronne(soi) == corps) return;
 			if (corps != null && Reglages.Moi.Sculptures && Table.TryGetValue(corps, out Lien l) && l.M != null)
 			{
+				// Un boss sculpté est plein, même protégé (le jeu le rend alors à moitié transparent) ;
+				// ceux qui jouent à disparaître (Duc, Cultiste, Cerveau, Squeletron) gardent leur fondu.
+				if (Pleins.Contains(l.Type)) opacite = l.Type is 370 or 439 or 440 or 266 or 35 ? Math.Min(1f, opacite / 0.55f) : 1f;
 				long debut = System.Diagnostics.Stopwatch.GetTimestamp();
 				try
 				{
@@ -432,7 +510,7 @@ namespace Foueville
 					float taille = m.Haut * m.Echelle / 16f, loin = place.Translation.LengthSquared();
 					if (s.Image != _image)
 					{
-						bool sauter = loin > 1600f && s.Faces != null && (_image + (uint)(s.Hasard * 97f)) % 3 != 0;
+						bool sauter = loin > (Performance.Econome ? 200f : 1600f) && (s.Faces != null || s.Places != null) && (_image + (uint)(s.Hasard * 97f)) % 3 != 0;
 						if (!sauter)
 						{
 							Vivre(s, ou, devant, taille);
@@ -440,12 +518,29 @@ namespace Foueville
 							bool rouge = couleur.X > 1.02f && couleur.X > couleur.Y * 1.12f;
 							if (rouge && s.Rougi == 0f) s.Touche = _temps;
 							s.Rougi = rouge ? 1f : 0f;
-							Remplir(s, m, l);
+							if (m.Lourd)
+							{
+								s.M = m;
+								if (s.Places == null || s.Places.Length < m.Sorte.Length) s.Places = new Matrix[Math.Max(1, m.Sorte.Length)];
+								Matrix vers = Vers3(m, l);
+								Allure a = DeSuivi(s, m, m.Vole || l.Familier && l.Milieu);
+								s.Tout = Placer(in a, in vers, false, s.Places);
+							}
+							else Remplir(s, m, l);
 						}
 						s.Image = _image;
 					}
 					s.Vu = _temps;
 					Remplaces++;
+					if (m.Lourd)
+					{
+						Ranger(m);
+						Temps += System.Diagnostics.Stopwatch.GetElapsedTime(debut).TotalMilliseconds;
+						if (s.M != m) return; // vient de changer de forme : à la prochaine image
+						for (int o = 0; o < m.Tranches.Length; o++)
+							orig(soi, m.Fixe, o, (m.Tranches[o] < 0 ? s.Tout : s.Places[m.Tranches[o]]) * place, couleur, opacite);
+						return;
+					}
 					Temps += System.Diagnostics.Stopwatch.GetElapsedTime(debut).TotalMilliseconds;
 					orig(soi, s.Corps, 0, place, couleur, opacite);
 					return;
@@ -481,6 +576,13 @@ namespace Foueville
 				s.Coup = _temps;
 		}
 
+		// Les créatures regardent vers +Z, les familiers vers -Z.
+		private static Matrix Vers3(Modele m, Lien l)
+		{
+			float e = m.Echelle;
+			return Matrix.CreateTranslation(0f, l.Milieu ? -m.Haut * 0.5f : 0f, 0f) * (l.Familier ? new Matrix(0, 0, -e, 0, 0, e, 0, 0, e, 0, 0, 0, 0, 0, 0, 1) : new Matrix(0, 0, e, 0, 0, e, 0, 0, -e, 0, 0, 0, 0, 0, 0, 1));
+		}
+
 		private static void Remplir(Suivi s, Modele m, Lien l)
 		{
 			GraphicsDevice g = Main.instance.GraphicsDevice;
@@ -502,9 +604,7 @@ namespace Foueville
 				Champ("FrameHeight").SetValue(c, m.H);
 				s.Corps = c;
 			}
-			float e = m.Echelle;
-			// Les créatures regardent vers +Z, les familiers vers -Z.
-			Matrix vers = Matrix.CreateTranslation(0f, l.Milieu ? -m.Haut * 0.5f : 0f, 0f) * (l.Familier ? new Matrix(0, 0, -e, 0, 0, e, 0, 0, e, 0, 0, 0, 0, 0, 0, 1) : new Matrix(0, 0, e, 0, 0, e, 0, 0, -e, 0, 0, 0, 0, 0, 0, 1));
+			Matrix vers = Vers3(m, l);
 			Allure a = DeSuivi(s, m, m.Vole || l.Familier && l.Milieu);
 			int n = Poser(in a, in vers, false, float.MaxValue, ref s.Liste);
 			s.Faces.SetData(s.Liste, 0, n, SetDataOptions.Discard);

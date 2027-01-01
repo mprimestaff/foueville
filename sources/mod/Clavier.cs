@@ -179,7 +179,7 @@ namespace Foueville
 		public static string Touche(string nom)
 		{
 			if (PlayerInput.CurrentProfile == null || !PlayerInput.CurrentProfile.InputModes[InputMode.Keyboard].KeyStatus.TryGetValue(nom, out var l) || l.Count == 0) return "?";
-			return l[0] switch { "OemComma" => ",", "OemPeriod" => ".", "OemQuotes" => "'", "OemSemicolon" => ";", "Space" => "Espace", var k => k };
+			return l[0] switch { "OemComma" => ",", "OemPeriod" => ".", "OemQuotes" => "'", "OemSemicolon" => ";", "Space" => "Espace", "CapsLock" => "Verr Maj", var k => k };
 		}
 		public static string Avancer
 		{

@@ -23,7 +23,7 @@ namespace Foueville
 		private static readonly Dictionary<int, object> _corps = new();
 		private static readonly List<IDisposable> _aJeter = new();
 		private static bool _cacher;
-		private static MethodInfo _dessiner, _lumiere;
+		internal static MethodInfo _dessiner, _lumiere;
 		private static Type _type;
 		public static int Dessinees;
 

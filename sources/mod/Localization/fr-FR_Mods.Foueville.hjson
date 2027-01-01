@@ -1,4 +1,6 @@
 Keybinds: {
+	Parler.DisplayName: Parler (maintenir)
+	ParlerFaction.DisplayName: Parler à sa faction (maintenir)
 	MenuJeu.DisplayName: Menu de Foueville
 	Zoom.DisplayName: Zoom
 	ListeJoueurs.DisplayName: Liste des joueurs
@@ -14,6 +16,36 @@ Keybinds: {
 Configs: {
 	Reglages: {
 		DisplayName: Foueville
+
+		Voix: {
+			Label: Chat vocal de proximité
+			Tooltip: On entend les joueurs proches
+		}
+
+		VoixContinue: {
+			Label: Micro sans touche
+			Tooltip: Le micro s'ouvre dès que tu parles
+		}
+
+		VolumeVoix: {
+			Label: Volume des voix
+			Tooltip: De 0 à 200 %
+		}
+
+		SeuilVoix: {
+			Label: Sensibilité du micro
+			Tooltip: Niveau à partir duquel le micro s'ouvre, en mode sans touche
+		}
+
+		JoueursCoupes: {
+			Label: Joueurs coupés
+			Tooltip: Tu n'entends plus leur voix
+		}
+
+		Micro: {
+			Label: Micro choisi
+			Tooltip: Vide : celui de Windows. Se choisit dans le menu P, onglet Voix
+		}
 
 		BarreMinecraft: {
 			Label: Barre d'objets façon Minecraft
@@ -88,6 +120,21 @@ Configs: {
 		InventaireMinecraft: {
 			Label: Inventaire façon Minecraft
 			Tooltip: Au centre, avec le livre de recettes
+		}
+
+		Palier: {
+			// Label: Palier
+			// Tooltip: ""
+		}
+
+		PalierAuto: {
+			// Label: Palier Auto
+			// Tooltip: ""
+		}
+
+		PleinEcran: {
+			// Label: Plein Ecran
+			// Tooltip: ""
 		}
 	}
 }

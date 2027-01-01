@@ -64,7 +64,7 @@ namespace Foueville
 	// Le menu des joueurs : se déplacer, voir les autres, gérer ses repères. Tout ce qui demandait une commande.
 	public class MenuJeu : ModSystem
 	{
-		private enum Onglet { Voyager, Joueurs, Reperes, Aide }
+		private enum Onglet { Voyager, Joueurs, Reperes, Image, Voix, Aide }
 		private static ModKeybind _touche;
 		private static Onglet _onglet;
 		private static int _page;
@@ -82,6 +82,7 @@ namespace Foueville
 			Fenetres.Ouvrir(Fenetres.Sorte.Menu);
 		}
 
+		public static bool SurVoix => _onglet == Onglet.Voix;
 		public static void Aller(int onglet) => (_onglet, _page) = ((Onglet)onglet, 0);
 		private static bool B(SpriteBatch sb, int x, int y, int l, string t, Color c) => Dessin.Bouton(sb, new Rectangle(x, y, l, 40), t, c);
 		private static void Fermer() => Fenetres.Ouvrir(Fenetres.Sorte.Menu);
@@ -93,15 +94,17 @@ namespace Foueville
 			var r = new Rectangle((Main.screenWidth - l) / 2, Math.Max(8, (Main.screenHeight - h) / 2), l, h);
 			if (r.Contains(Main.mouseX, Main.mouseY)) Main.LocalPlayer.mouseInterface = true;
 			Dessin.Panneau(sb, r);
-			string[] noms = { "Voyager", "Joueurs", "Repères", "Aide" };
-			for (int i = 0; i < 4; i++)
-				if (B(sb, r.X + 18 + i * 182, r.Y + 14, 174, noms[i], (int)_onglet == i ? Actif : Bleu)) Aller(i);
+			string[] noms = { "Voyager", "Joueurs", "Repères", "Image", "Voix", "Aide" };
+			for (int i = 0; i < 6; i++)
+				if (B(sb, r.X + 18 + i * 121, r.Y + 14, 117, noms[i], (int)_onglet == i ? Actif : Bleu)) Aller(i);
 			var z = new Rectangle(r.X + 18, r.Y + 72, l - 36, h - 90);
 			switch (_onglet)
 			{
 				case Onglet.Voyager: Voyager(sb, z); break;
 				case Onglet.Joueurs: Joueurs(sb, z); break;
 				case Onglet.Reperes: Reperes(sb, z); break;
+				case Onglet.Image: Image(sb, z); break;
+				case Onglet.Voix: Voix.Page(sb, z); break;
 				default: Aide(sb, z); break;
 			}
 		}
@@ -125,7 +128,6 @@ namespace Foueville
 			else Ligne("Ta maison", "Tu n'en as pas encore. Va où tu veux vivre, puis pose-la ici.", null, Vert, null);
 			if (Dessin.BoutonSur(sb, new Rectangle(z.X, y, 330, 40), v.MaisonIci == null ? "Poser ma maison ici" : "Déplacer ma maison ici", Bleu, "maison", v.MaisonIci != null)) v.PoserMaison();
 			y += 58;
-			if (v.MortIci is { } p) Ligne("Ta dernière mort", Loin(p), "Y retourner", Rouge, () => { Fermer(); v.Retour(); });
 			Dessin.Texte(sb, "Il faut rester immobile 3 secondes. Impossible en combat ou pendant un boss.", z.X, z.Bottom - 22, Pale * 0.85f, 0.85f);
 		}
 
@@ -179,19 +181,42 @@ namespace Foueville
 			}
 		}
 
+		// Qualité d'image et vitesse : quatre réglages tout faits.
+		private static void Image(SpriteBatch sb, Rectangle z)
+		{
+			string[] quoi =
+			{
+				"Vieux portable : vue courte, image adoucie, ni ombres ni effets",
+				"PC modeste : ombres simples, peu d'herbe",
+				"Bon compromis pour la plupart des PC",
+				"Vue lointaine, ombres et reflets"
+			};
+			for (int i = 0; i < 4; i++)
+			{
+				if (B(sb, z.X, z.Y + i * 50, 190, Performance.Noms[i], Performance.Palier == i ? Vert : Bleu)) Performance.Choisir(i);
+				Dessin.Texte(sb, quoi[i], z.X + 206, z.Y + i * 50 + 9, null, 0.9f);
+			}
+			int y = z.Y + 214;
+			if (B(sb, z.X, y, 190, Reglages.Moi.PalierAuto ? "Auto : oui" : "Auto : non", Reglages.Moi.PalierAuto ? Vert : Bleu)) { Reglages.Moi.PalierAuto = !Reglages.Moi.PalierAuto; Reglages.Garder(); }
+			Dessin.Texte(sb, "Descend d'un cran tout seul si le jeu rame", z.X + 206, y + 9, null, 0.9f);
+			if (B(sb, z.X, y + 50, 190, "Plein écran (F11)", PleinEcran.Actif ? Vert : Bleu)) PleinEcran.Basculer();
+			Dessin.Texte(sb, "Sans bordure : on change de fenêtre sans réduire le jeu", z.X + 206, y + 59, null, 0.9f);
+			Dessin.Texte(sb, Main.frameRate + " images par seconde", z.X, y + 112, Jeu.Or, 1f);
+		}
+
 		private static void Aide(SpriteBatch sb, Rectangle z)
 		{
 			string T(string n) => Clavier.Touche("Foueville/" + n);
 			var l = new List<(string, string)>
 			{
 				(Clavier.Avancer, "Se déplacer"), (Clavier.Touche("Inventory"), "Inventaire et recettes"), (T("CarteFoueville"), "Carte en relief"), (T("MenuFactions"), "Factions et guerres"),
-				(T("MenuJeu"), "Ce menu"), (T("ListeJoueurs"), "Joueurs connectés"), (T("Zoom"), "Zoom"), (T("OuvrirChat"), "Chat"),
-				(Clavier.Touche("Throw"), "Jeter l'objet en main"), (Clavier.Touche("Grapple"), "Grappin"), ("Clic molette", "Prendre le bloc visé, ou trier le sac"), ("F5", "Changer de vue")
+				(T("MenuJeu"), "Ce menu"), (T("ListeJoueurs"), "Joueurs connectés"), (T("Zoom"), "Zoom"), (T("OuvrirChat"), "Chat"), (T("Parler"), "Parler (maintenir)"), (T("ParlerFaction"), "Parler à sa faction"),
+				(Clavier.Touche("Throw"), "Jeter l'objet en main"), (Clavier.Touche("Grapple"), "Grappin"), ("Clic molette", "Prendre le bloc visé, ou trier le sac"), ("F5", "Changer de vue"), ("Ctrl + creuser", "Casser 8 blocs d'un coup")
 			};
 			if (Etat.Chef) l.Add((T("MenuAdmin"), "Menu admin"));
 			for (int i = 0; i < l.Count; i++)
 			{
-				var r = new Rectangle(z.X, z.Y + i * 25, 150, 23);
+				var r = new Rectangle(z.X, z.Y + i * 21, 150, 20);
 				Dessin.Rond(sb, r, Dessin.Bord);
 				Dessin.Texte(sb, l[i].Item1, r.Center.X, r.Y + 2, Jeu.Or, 0.82f, 0.5f);
 				Dessin.Texte(sb, l[i].Item2, r.Right + 16, r.Y + 1, null, 0.9f);

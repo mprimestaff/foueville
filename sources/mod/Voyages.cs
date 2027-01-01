@@ -10,7 +10,7 @@ using Terraria.ModLoader.IO;
 
 namespace Foueville
 {
-	// /home, /spawn, /back et /tpa : il faut rester immobile, et rien ne marche en combat.
+	// /home, /spawn et /tpa : il faut rester immobile, et rien ne marche en combat.
 	public class Voyages : ModPlayer
 	{
 		private const int Attente = 180, Combat = 300, Expire = 3600;
@@ -52,7 +52,6 @@ namespace Foueville
 					if (v is int[] { Length: 3 } m) yield return (nom, new Vector3(m[0] + 0.5f, m[1], m[2] + 0.5f), Teintes[i++ % Teintes.Length]);
 			}
 		}
-		public Vector3? MortIci => _mort;
 		private bool _retrouvee;
 
 		public void Repere(string[] a)
@@ -124,14 +123,6 @@ namespace Foueville
 				Partir(new Vector3(m[0] + 0.5f, m[1], m[2] + 0.5f), "ta maison");
 			else
 				Jeu.Dire("Tu n'as pas de maison. Pose-la depuis le menu.", Jeu.Rouge);
-		}
-
-		public void Retour()
-		{
-			if (_mort is { } p)
-				Partir(p, "ta dernière mort");
-			else
-				Jeu.Dire("Tu n'es pas encore mort dans cette partie.", Jeu.Rouge);
 		}
 
 		public void Spawn() => Partir(null, "le spawn");

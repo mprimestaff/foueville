@@ -15,6 +15,8 @@ namespace Foueville
 			switch (sorte)
 			{
 				case 1: Etat.Recevoir(r, de); break;
+				case 16: Lots.Recevoir(r); break;
+				case 17: Armees.Recevoir(r); break;
 				case 2: Voyages.Recevoir(r, de); break;
 				case 3: Factions.RecevoirTout(r); break;
 				case 4: Factions.RecevoirDemande(r, de); break;
@@ -28,6 +30,9 @@ namespace Foueville
 				case 15: Renfort.Recevoir(r); break;
 				case 14: Sceaux.Recevoir(r, de); break;
 				case 13: Village.Recevoir(r, de); break;
+				case 19: Golf.Recevoir(r, de); break;
+				case 20: CerfsVolants.Recevoir(r, de); break;
+				case 18: Voix.Recevoir(r, de); break;
 				case 9: Skins.Recevoir(r, de); break;
 			}
 		}

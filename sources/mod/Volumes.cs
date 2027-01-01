@@ -29,6 +29,7 @@ namespace Foueville
 			if (Main.dedServ)
 				return;
 			Lire(Mod.GetFileBytes("Modeles/meubles.bin"));
+			if (Mod.FileExists("Modeles/sculptes.bin")) LireSculptes(Mod.GetFileBytes("Modeles/sculptes.bin"));
 			Protection.Brancher(typeof(ThingModels), "Make", (OrigFaire orig, int tile, Color[] image, int l, int h, int cl, int ch, ObjectRest pose, bool penche) =>
 			{
 				if (!Faits.TryGetValue(tile, out BoxModel m))
@@ -36,9 +37,9 @@ namespace Foueville
 				Remplaces++;
 				return m;
 			}, typeof(int), typeof(Color[]), typeof(int), typeof(int), typeof(int), typeof(int), typeof(ObjectRest), typeof(bool));
-			Protection.Brancher(typeof(ObjectItems), "Describe", (OrigDecrire2 orig, int tile, int style, string cle, int objet, bool autre) => Gonfler(orig(tile, style, cle, objet, autre)),
+			Protection.Brancher(typeof(ObjectItems), "Describe", (OrigDecrire2 orig, int tile, int style, string cle, int objet, bool autre) => Gonfler(Sculpter(Gonfler(orig(tile, style, cle, objet, autre)), tile, style)),
 				typeof(int), typeof(int), typeof(string), typeof(int), typeof(bool));
-			Protection.Brancher(typeof(ObjectItems), "DescribePlainly", (OrigDecrire orig, int tile, int style, string cle, int objet) => Gonfler(orig(tile, style, cle, objet)),
+			Protection.Brancher(typeof(ObjectItems), "DescribePlainly", (OrigDecrire orig, int tile, int style, string cle, int objet) => Gonfler(Sculpter(Gonfler(orig(tile, style, cle, objet)), tile, style)),
 				typeof(int), typeof(int), typeof(string), typeof(int));
 			Protection.Brancher(typeof(ObjectItems), "GemPicture", (OrigGemme orig, ObjectKind g, int rang) =>
 			{
@@ -50,6 +51,66 @@ namespace Foueville
 				}
 				return ok;
 			}, typeof(ObjectKind), typeof(int));
+		}
+
+		// --- Les meubles sculptés, un par sorte et par matière.
+		private static byte[] _sculptes;
+		private static readonly Dictionary<(int, int), int> _place = new();
+		private static readonly Dictionary<int, BoxModel> _montes = new();
+		private static readonly System.Reflection.FieldInfo _images = typeof(ObjectAnim).GetField("_frames", Jeu.Tout);
+		public static int Sculptes;
+
+		private static void LireSculptes(byte[] f)
+		{
+			_sculptes = f;
+			using var r = new BinaryReader(new MemoryStream(f));
+			for (int n = r.ReadInt32(); n > 0; n--) { int t = r.ReadInt16(), s = r.ReadInt16(); _place[(t, s)] = r.ReadInt32(); }
+		}
+
+		private static BoxModel Monter(int ou)
+		{
+			if (_montes.TryGetValue(ou, out BoxModel m)) return m;
+			using var r = new BinaryReader(new MemoryStream(_sculptes));
+			r.BaseStream.Position = ou;
+			int l = r.ReadUInt16(), h = r.ReadUInt16();
+			var pal = new Color[r.ReadUInt16()];
+			for (int i = 0; i < pal.Length; i++) pal[i] = new Color(r.ReadByte(), r.ReadByte(), r.ReadByte(), r.ReadByte());
+			var image = new Color[l * h];
+			for (int i = 0; i < image.Length; i++) image[i] = pal[pal.Length > 256 ? r.ReadUInt16() : r.ReadByte()];
+			var faces = new ModelFace[r.ReadUInt16()];
+			Vector3 min = new(9999f), max = new(-9999f);
+			Span<Vector3> p = stackalloc Vector3[4]; Span<Vector2> u = stackalloc Vector2[4];
+			for (int i = 0; i < faces.Length; i++)
+			{
+				int sens = r.ReadByte();
+				for (int k = 0; k < 4; k++) { p[k] = new Vector3(r.ReadSByte(), r.ReadSByte(), r.ReadSByte()); min = Vector3.Min(min, p[k]); max = Vector3.Max(max, p[k]); }
+				int x0 = r.ReadByte(), y0 = r.ReadByte(), x1 = r.ReadByte() + 1, y1 = r.ReadByte() + 1, tour = r.ReadByte();
+				for (int k = 0; k < 4; k++) { int c = tour >> k * 2 & 3; u[k] = new Vector2((c & 1) != 0 ? x1 - 0.03f : x0 + 0.03f, (c & 2) != 0 ? y1 - 0.03f : y0 + 0.03f); }
+				faces[i] = new ModelFace
+				{
+					A = p[0], B = p[1], C = p[2], D = p[3], UvA = u[0], UvB = u[1], UvC = u[2], UvD = u[3],
+					Normal = sens switch { 0 => Vector3.UnitX, 1 => -Vector3.UnitX, 2 => Vector3.UnitY, 3 => -Vector3.UnitY, 4 => Vector3.UnitZ, _ => -Vector3.UnitZ }
+				};
+			}
+			return _montes[ou] = new BoxModel { Name = "foueville " + ou, Picture = image, PictureWide = l, PictureTall = h, Faces = faces, Min = min, Max = max };
+		}
+
+		private static ObjectKind Sculpter(ObjectKind k, int tile, int style)
+		{
+			if (k == null || !_place.TryGetValue((tile, style), out int ou)) return k;
+			try
+			{
+				BoxModel m = Monter(ou);
+				var avant = new List<Rectangle> { new(k.SpriteX, k.SpriteY, k.SpriteWide, k.SpriteTall) };
+				if (k.Anim != null && _images.GetValue(k.Anim) is List<ObjectAnimFrame> im)
+					foreach (ObjectAnimFrame a in im) if (a.AtlasX != k.SpriteX || a.AtlasY != k.SpriteY) avant.Add(new Rectangle(a.AtlasX, a.AtlasY, k.Anim.Wide, k.Anim.Tall));
+				if (!(bool)Habille.Invoke(null, new object[] { k, m })) return k;
+				k.Anim = null;
+				Sculptes++;
+				foreach (Rectangle a in avant) RangePlanche.Rendre(a.X, a.Y, a.Width, a.Height);
+			}
+			catch (Exception e) { Foueville.Moi.Logger.Warn($"Meuble {tile}:{style} : {(e.InnerException ?? e).Message}"); }
+			return k;
 		}
 
 		private static ObjectKind Gonfler(ObjectKind k) => k == null ? null : Gonfler(k, k.OnCeiling && !k.OnFloor);
@@ -65,7 +126,7 @@ namespace Foueville
 				return k;
 			var image = new Color[k.SpriteWide * k.SpriteTall];
 			for (int y = 0; y < k.SpriteTall; y++)
-				Array.Copy(ObjectSheet.Shared.Pixels, k.SpriteX + (k.SpriteY + y) * ObjectSheet.Size, image, y * k.SpriteWide, k.SpriteWide);
+				Array.Copy(ObjectSheet.Shared.Pixels, k.SpriteX + (k.SpriteY + y) * RangePlanche.Cote, image, y * k.SpriteWide, k.SpriteWide);
 			// 28 : tourné comme un pot, pour les pointes. 185 : gonflé comme un tas de pierres, pour le reste.
 			BoxModel m = FurnitureModel.Make(k.Tile == 165 ? 28 : 185, image, k.SpriteWide, k.SpriteTall, 1, k.Tall, plafond ? ObjectRest.Ceiling : ObjectRest.Floor, ThingSets.None, "volume " + k.Key);
 			if (m == null)

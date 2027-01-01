@@ -1,7 +1,8 @@
 displayName = Foueville
 author = Foueville
-version = 2.8.1
+version = 2.9
 modReferences = TerraVoxel
+dllReferences = Concentus
 sortAfter = TerraVoxel
 side = Both
 hideCode = false

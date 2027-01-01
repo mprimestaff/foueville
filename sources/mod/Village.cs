@@ -10,6 +10,7 @@ using Terraria.Audio;
 using Terraria.ID;
 using Terraria.ModLoader;
 using TerraVoxel.Core;
+using TerraVoxel.Net;
 using TerraVoxel.World;
 
 namespace Foueville
@@ -41,14 +42,14 @@ namespace Foueville
 		public static int Total => Maisons.Length;
 		public static int Debout => Maisons.Count(m => Etat.Batis.Contains(m.Etape));
 
-		public override void ClearWorld() { _travaux.Clear(); _dus.Clear(); (Batisseur, _depuis, _tour, _attendu) = (-1, 0, 0, false); }
+		public override void ClearWorld() { _travaux.Clear(); _dus.Clear(); (Batisseur, _depuis, _tour, _attendu) = (-1, 0, 0, false); _tente = false; }
 
 		// ---- Maisons gagnées mais pas encore construites : on attend que le village soit chargé.
 		// Un serveur dédié n'a pas le terrain sous la main : il confie le chantier à un joueur qui se trouve près du village.
 		private static readonly List<string> _dus = new();
 		public static int Batisseur = -1; // ce joueur a le droit de modifier le village le temps du chantier
 		private static int _depuis, _tour, _repos;
-		private static bool _attendu;
+		private static bool _attendu, _tente;
 
 		public static string Dus => string.Join("/", _dus);
 
@@ -128,6 +129,13 @@ namespace Foueville
 
 		public override void PostUpdateEverything()
 		{
+			// Un serveur tout neuf bâtit son village tout seul, avant que quelqu'un entre.
+			if (Main.dedServ && !Etat.Fonde && !_tente)
+			{
+				_tente = true;
+				if (TerraVoxel.Net.Game.NetGlue.Server == null)
+					try { Foueville.Moi.Logger.Info("Village : " + FonderServeur()); } catch (Exception e) { Foueville.Moi.Logger.Error("Village : " + e); }
+			}
 			Suivre();
 			if (_travaux.Count == 0 || !Jeu.Pret)
 				return;
@@ -155,6 +163,79 @@ namespace Foueville
 				monde.EndEdits();
 				Protection.Chantier = false;
 			}
+		}
+
+		private static VoxelWorld _serveur;
+		private static VoxelWorld Terrain3D => _serveur ?? Jeu.G.World;
+
+		// 3D Terraria n'ouvre son monde qu'à l'arrivée du premier joueur : on l'ouvre un peu plus tôt.
+		private static NetServerCore Coeur()
+		{
+			if (TerraVoxel.Net.Game.NetGlue.Server == null) typeof(TerraVoxel.Net.Game.NetGlue).GetMethod("StartServer", Jeu.Tout).Invoke(null, null);
+			return TerraVoxel.Net.Game.NetGlue.Server;
+		}
+
+		private static VoxelWorld Ouvrir(VoxelWorld la, int x, int sol, int z)
+		{
+			TerrainGenerator g = la.Generator;
+			var w = new VoxelWorld(la.Seed, 7, la.Store, g.HillsideCaves, g.CrimsonJaws, g.SurfaceCaves, g.SparsePalms, g.BrokenHills, g.Groves, g.TreeStands, true, g.Relics, (int)(typeof(TerrainGenerator).GetProperty("LandKind", Jeu.Tout)?.GetValue(g) ?? typeof(TerrainGenerator).GetField("LandKind", Jeu.Tout)?.GetValue(g) ?? 8));
+			PropertyInfo loin = typeof(TerrainGenerator).GetProperty("HallowAcross", Jeu.Tout);
+			loin?.SetValue(w.Generator, loin.GetValue(g));
+			w.SetViewHeight(sol);
+			bool Pret() { for (int dx = -64; dx <= 64; dx += 16) for (int dz = -64; dz <= 64; dz += 16) if (!w.IsLoaded(x + dx, sol, z + dz)) return false; return true; }
+			var chrono = Stopwatch.StartNew();
+			while (!Pret()) { if (chrono.Elapsed.TotalSeconds > 60) return null; w.Update(x, z); System.Threading.Thread.Sleep(5); }
+			return w;
+		}
+
+		// Herbes, cailloux, plantes et bois mort : la nature repoussera.
+		private static bool Sauvage(string cle) => cle == null || cle.Split(':') is not { Length: >= 2 } c || !int.TryParse(c[1], out int t) || t is 3 or 5 or 20 or 24 or 27 or 28 or 61 or 71 or 73 or 74 or 82 or 83 or 84 or 110 or 113 or 185 or 186 or 187 or 201 or 227 or 254 or 488 or 590 or 637;
+
+		public static VoxelWorld Relire(out int x, out int z) { (x, z) = (Etat.X, Etat.Z); return Ouvrir(Coeur().World, x, Etat.Sol, z); }
+
+		// Serveur dédié : le village est bâti avant l'arrivée du premier joueur, directement dans le monde enregistré.
+		public static string FonderServeur()
+		{
+			var coeur = Coeur();
+			if (!Main.dedServ || coeur == null) return "pas de monde 3D";
+			if (Etat.Fonde) return "déjà fondé";
+			VoxelWorld la = coeur.World;
+			if (la.Store == null) return "monde non enregistré";
+			TerrainGenerator g = la.Generator;
+			var a = new object[] { g, 0, 0 };
+			byte[] lu = la.Store.ReadBlob("spawn");
+			if (lu is { Length: 8 }) (a[1], a[2]) = (BitConverter.ToInt32(lu, 0), BitConverter.ToInt32(lu, 4));
+			else typeof(VoxelGame).GetMethod("FindSpawn", Jeu.Tout).Invoke(null, a);
+			var (x, z) = ((int)a[1], (int)a[2]);
+			int sol = g.HeightAt(x, z);
+			var chrono = Stopwatch.StartNew();
+			VoxelWorld w = Ouvrir(la, x, sol, z);
+			if (w == null) return "terrain trop long à charger";
+			(_serveur, _rate) = (w, false);
+			Protection.Chantier = true;
+			try
+			{
+				(Etat.X, Etat.Z, Etat.Sol, Etat.Rayon) = (x, z, sol, RayonVillage);
+				// Ce que des joueurs ont posé en bordure est remis en place après le terrassement.
+				var gardes = new List<ObjectRef>();
+				for (int dx = -48; dx <= 48; dx++)
+					for (int dz = -48; dz <= 48; dz++)
+						if (Math.Max(Math.Abs(dx), Math.Abs(dz)) > RayonVillage)
+							for (int y = sol - 10; y < sol + 26; y++)
+								if (w.TryGetObjectAt(x + dx, y, z + dz, out ObjectRef o) && !Sauvage(o.Kind?.Key) && !gardes.Any(q => q.X == o.X && q.Y == o.Y && q.Z == o.Z)) gardes.Add(o);
+				w.BeginEdits();
+				for (var t = Terrain(x, z, sol); t.MoveNext();) { }
+				foreach (ObjectRef o in gardes) Foueville.Moi.Logger.Info($"Village : {o.Kind.Key} remis : {w.PlaceObject(o.Placed.Kind, o.X, o.Y, o.Z, o.Placed.Facing, o.Placed.Mount)}");
+				foreach (Maison m in Maisons.Where(m => m.Etape == "Départ")) for (var t = Batir(m); t.MoveNext();) { }
+				w.EndEdits();
+				w.Save(true);
+				coeur.Keep(true);
+				Etat.Fonde = Etat.BossVerrouilles = true;
+				Etat.Batis.Clear();
+				if (!_rate) Etat.Batis.Add("Départ");
+			}
+			finally { Protection.Chantier = false; _serveur = null; }
+			return $"village fondé en {x},{sol},{z} en {chrono.Elapsed.TotalSeconds:0.0} s{(_rate ? ", une maison a raté" : "")}";
 		}
 
 		public static void Fonder()
@@ -218,7 +299,7 @@ namespace Foueville
 
 		private static IEnumerator<bool> Terrain(int cx, int cz, int sol)
 		{
-			VoxelWorld w = Jeu.G.World;
+			VoxelWorld w = Terrain3D;
 			byte pierre = Bloc(ItemID.GrayBrick), dalle = Bloc(ItemID.StoneSlab);
 			if (pierre == 0) pierre = BlockId.Stone;
 			if (dalle == 0) dalle = pierre;
@@ -250,7 +331,7 @@ namespace Foueville
 				}
 				yield return true;
 			}
-			int lampe = ObjectItems.KindFor(ContentSamples.ItemsByType[ItemID.LampPost]);
+			int lampe = Meuble(ItemID.LampPost);
 			foreach (var (dx, dz) in new[] { (-8, -8), (8, -8), (-8, 8), (8, 8), (-24, -13), (24, -13), (-24, 13), (24, 13) })
 			{
 				if (lampe >= 0)
@@ -261,7 +342,7 @@ namespace Foueville
 
 		private static IEnumerator<bool> Batir(Maison m)
 		{
-			VoxelWorld w = Jeu.G.World;
+			VoxelWorld w = Terrain3D;
 			int px = Etat.X + m.X, pz = Etat.Z + m.Z, sol = Etat.Sol;
 			bool cote = Math.Abs(m.Z) < 14;
 			int face = ObjectShape.FacingAlong(cote ? -m.X : 0, cote ? 0 : -m.Z);
@@ -295,11 +376,26 @@ namespace Foueville
 			{
 				_rate = true;
 				Foueville.Moi.Logger.Warn($"Maison {m.Pnj} : {erreur}");
-				if (m.Etape == "Départ") Jeu.Dire($"Maison de {m.Pnj} : {erreur}", Jeu.Rouge);
+				if (m.Etape == "Départ" && _serveur == null) Jeu.Dire($"Maison de {m.Pnj} : {erreur}", Jeu.Rouge);
 			}
 			yield return true;
 		}
 
-		private static int Meuble(int objet) => ObjectItems.KindFor(ContentSamples.ItemsByType[objet]);
+		private static int Meuble(int objet) => _serveur != null ? MeubleServeur(objet) : ObjectItems.KindFor(ContentSamples.ItemsByType[objet]);
+
+		// Un serveur dédié n'a pas les images des meubles : on lui donne leur nom et leur taille, les joueurs retrouvent le reste.
+		private static int MeubleServeur(int objet)
+		{
+			(string cle, int tuile, int large, int haut) = objet switch
+			{
+				ItemID.WoodenDoor => ("Terraria:10:0:wide", 10, 2, 3), ItemID.WoodenTable => ("Terraria:14:0", 14, 3, 2),
+				ItemID.WoodenChair => ("Terraria:15:0", 15, 1, 2), ItemID.LampPost => ("Terraria:92:0", 92, 1, 6), _ => ("Terraria:4:0", 4, 1, 1)
+			};
+			int n = ObjectKinds.Find(cle);
+			if (n >= 0 && ObjectKinds.Get(n) is { Tile: >= 0 }) return n;
+			var piece = ((RoomNeed, int, int))typeof(ObjectItems).GetMethod("RoomOfName", Jeu.Tout).Invoke(null, new object[] { cle });
+			bool torche = tuile == 4;
+			return ObjectKinds.Add(new ObjectKind { Key = cle, Tile = tuile, Item = objet, Wide = large, Tall = haut, OnFloor = true, OnWall = torche, Room = piece.Item1, Door = tuile == 10, WideDoor = tuile == 10 });
+		}
 	}
 }

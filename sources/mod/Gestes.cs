@@ -51,7 +51,7 @@ namespace Foueville
 			return x * x * (3f - 2f * x);
 		}
 
-		private static float Temps(in HeldMotion g) => Force >= 0f ? Force : g.Swing;
+		private static float Temps(in HeldMotion g) => Force >= 0f ? Force : g.Swing > 0f ? g.Swing : g.Stroke.Style != SwingStyle.None && !g.Stroke.Into ? g.Stroke.Phase : 0f; // pour une arme, le jeu vide Swing et compte dans Stroke
 
 		private static Genre De(int objet, HeldHold tenue)
 		{
@@ -82,10 +82,21 @@ namespace Foueville
 		private static Matrix Pose(OrigPose orig, int objet, HeldHold tenue, in HeldMotion geste)
 		{
 			HeldMotion g = geste;
+			if (Reglages.Moi.Animations) HeldItemPose.Animation = HandAnimation.Realistic; // élan, frappe, retour : le mod 3D les avait, mais éteints
 			float t = Temps(in geste);
 			Genre genre = De(objet, tenue);
 			// Le coup d'épée du jeu sort le bâton et le livre de l'écran : eux ont leur propre geste.
-			g.Swing = Reglages.Moi.Animations && genre is (Genre.Baton or Genre.Livre) ? 0f : t;
+			g.Swing = Reglages.Moi.Animations && genre is (Genre.Baton or Genre.Livre) ? 0f : Force >= 0f ? t : geste.Swing;
+			if (Reglages.Moi.Animations)
+			{
+				if (genre is Genre.Baton or Genre.Livre) g.Stroke = default;
+				else if (tenue == HeldHold.Swung && genre == Genre.Rien) Enchainer(objet, t);
+				if (_rang >= 0 && t > 0f && g.Stroke.Style == SwingStyle.Cut)
+				{
+					g.Stroke.Flat = _rang == 1;
+					if (_rang == 2) g.Stroke.Heavy = 1f;
+				}
+			}
 			Matrix w = orig(objet, tenue, in g);
 			Vector3 main = Vector3.Transform(tenue == HeldHold.Swung ? new Vector3(-0.42f, -0.42f, 0f) : new Vector3(0f, -0.2f, 0f), w);
 			float cote = main.X < 0f ? -1f : 1f;
@@ -107,6 +118,17 @@ namespace Foueville
 				m *= Matrix.CreateRotationZ(MathHelper.ToRadians(0.7f) * MathF.Sin(s * 1.1f));
 			}
 			float pousse = t > 0f && t < 1f ? MathF.Sin(MathF.Sqrt(t) * MathF.PI) : 0f;
+			if (_rang == 2 && t > 0f && t < 1f && g.Stroke.Style == SwingStyle.Cut) // le troisième coup : plus d'élan, et tout le poids vers l'avant
+			{
+				float arme = Doux(0f, 0.14f, t) * (1f - Doux(0.14f, 0.3f, t)), frappe = Doux(0.14f, 0.38f, t) * (1f - Doux(0.5f, 0.95f, t));
+				m *= Matrix.CreateRotationX(MathHelper.ToRadians(13f) * arme - MathHelper.ToRadians(9f) * frappe);
+				va += new Vector3(-0.04f * frappe * cote, 0.05f * arme + 0.03f * frappe, 0.03f * arme - 0.14f * frappe);
+			}
+			if (_bond != 0f) // l'arme pèse : elle traîne quand on saute et s'enfonce quand on retombe
+			{
+				va.Y -= 0.05f * _bond;
+				m *= Matrix.CreateRotationX(MathHelper.ToRadians(7f) * _bond);
+			}
 			switch (genre)
 			{
 				case Genre.Arc:
@@ -142,6 +164,29 @@ namespace Foueville
 					break;
 			}
 			return w * Autour(main, m) * Matrix.CreateTranslation(va);
+		}
+
+		private static float _avantT, _finCoup, _bond, _vBond;
+		private static int _rang = -1;
+
+		// Le poids de l'arme quand on saute et qu'on retombe, comme au bout d'un ressort.
+		public static void Peser()
+		{
+			float but = Math.Clamp(Jeu.G.Player.Velocity.Y / 16f, -1f, 1f);
+			_vBond += ((but - _bond) * 120f - _vBond * 13f) / 60f;
+			_bond += _vBond / 60f;
+			if (Math.Abs(_bond) < 0.002f && Math.Abs(_vBond) < 0.01f) (_bond, _vBond) = (0f, 0f);
+		}
+
+		// Trois coups qui s'enchaînent : taille, revers, puis un grand coup en avant. On repart du premier si on s'arrête.
+		private static void Enchainer(int objet, float t)
+		{
+			Item o = ContentSamples.ItemsByType[objet];
+			if (o.damage <= 0 || o.pick > 0 || o.axe > 0 || o.hammer > 0 || !o.CountsAsClass(DamageClass.Melee)) { _rang = -1; return; }
+			float s = Main.GlobalTimeWrappedHourly;
+			if (t > 0f && (_avantT <= 0f || t < _avantT - 0.25f)) _rang = Math.Abs(s - _finCoup) < 0.7f ? (_rang + 1) % 3 : 0;
+			if (t > 0f) _finCoup = s;
+			_avantT = t;
 		}
 
 		private static void Dessin(OrigDessin orig, HeldItemRenderer soi, BasicEffect effet, int objet, float aspect, in HeldMotion geste, HeldHold tenue)

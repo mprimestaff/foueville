@@ -76,7 +76,7 @@ namespace Foueville
 			{
 				f.Notre?.Dispose();
 				(f.Source, f.Skin) = (d, s);
-				f.Notre = Construire(d, s, j.head > 0 && !ArmorIDs.Head.Sets.DrawFullHair[j.head], j.body > 0, j.legs > 0 || j.wearsRobe);
+				f.Notre = Construire(d, s, j.head > 0 && !ArmorIDs.Head.Sets.DrawFullHair[j.head], j.body > 0, j.legs > 0 || j.wearsRobe, j.head);
 			}
 			return f.Notre ?? d;
 		}
@@ -87,6 +87,7 @@ namespace Foueville
 		private static bool _temoin;
 		private static readonly Color Temoin = new(255, 0, 255);
 		private static readonly ConditionalWeakTable<PlayerLayers.Canvases, object> Marques = new();
+		private static readonly ConditionalWeakTable<PlayerLayers.Canvases, PlayerLook> Tenues = new();
 		private delegate PlayerLook OrigLook(Player j);
 		private delegate PlayerLayers.Canvases OrigLay(PlayerLook l, IPlayerPictures p, int corps, int jambes);
 		private delegate PlayerSculpt.Model OrigBuild(PlayerLayers.Canvases c);
@@ -107,11 +108,14 @@ namespace Foueville
 				bool t = l.SkinColor == Temoin && l.PantsColor == Temoin;
 				PlayerLayers.Canvases c = orig(l, t ? new SansYeux { De = p } : p, a, b);
 				if (t && c != null) Marques.AddOrUpdate(c, c);
+				if (c != null) Tenues.AddOrUpdate(c, l);
 				return c;
 			}), typeof(PlayerLook), typeof(IPlayerPictures), typeof(int), typeof(int));
 			Protection.Brancher(typeof(PlayerSculpt), "Build", (Func<OrigBuild, PlayerLayers.Canvases, PlayerSculpt.Model>)((orig, c) =>
 			{
 				PlayerSculpt.Model m = orig(c);
+				try { if (Tenues.TryGetValue(c, out PlayerLook l)) { if (!Marques.TryGetValue(c, out _)) Armures.Embellir(m, l.Head, l.Body, l.Legs, l.SkinColor, l.HairColor); } }
+				catch (Exception e) { Foueville.Moi.Logger.Warn("Armure laissée simple : " + e); }
 				if (Marques.TryGetValue(c, out _)) Retirer(m);
 				return m;
 			}), typeof(PlayerLayers.Canvases));
@@ -259,7 +263,7 @@ namespace Foueville
 
 		private static readonly HashSet<string> Remplacees = new() { "head", "chest", "near arm", "far arm", "near leg", "far leg", "vide" };
 
-		private static PlayerModelLive.Drawn Construire(PlayerModelLive.Drawn d, Skin s, bool casque, bool plastron, bool jambieres)
+		private static PlayerModelLive.Drawn Construire(PlayerModelLive.Drawn d, Skin s, bool casque, bool plastron, bool jambieres, int tete = 0)
 		{
 			Texture2D c = d.Colours, c0 = c;
 			if (c == null || c.IsDisposed)
@@ -291,21 +295,40 @@ namespace Foueville
 			const float bx = 7f, bl = 4.4f;
 
 			var faces = (VertexPositionColorTexture[])Faces.GetValue(d);
-			// L'armure d'origine, un peu plus grande que le membre pour passer par-dessus le skin.
+			Color Lu(Vector2 u)
+			{
+				int x = (int)(u.X * c0.Width), y = (int)(u.Y * c0.Height);
+				return x >= 0 && x < c0.Width && y >= 0 && y < c0.Height ? image[y * l + x] : default;
+			}
+			// Les vêtements deviennent une couche de skin : mêmes pixels et mêmes formes que le personnage.
+			var couches = new Dictionary<string, List<VertexPositionColorTexture>>();
+			foreach (PlayerSculpt.Piece p in d.Pieces)
+			{
+				bool te = p.Name == "head", co = p.Name == "chest", br = p.Name is "near arm" or "far arm", ja = p.Name is "near leg" or "far leg";
+				if (!(te || co || br || ja) || p.Quads < 15 || p.Quads > 2500) continue;
+				int cote = (p.Name.StartsWith("near") ? 1 : -1) * (int)sens;
+				var e = new Couche.Entree { V = new(faces.AsSpan(p.First * 4, p.Quads * 4).ToArray()), Couleur = Lu, L = 8, H = 12, P = 4 };
+				Forme forme = te ? Forme.Tete : co ? Forme.Corps : br ? Forme.Bras : Forme.Jambe;
+				if (te) { Couche.Tete(e); e.Cornes = casque ? Armures.Ornement(tete) : 0; if (!casque) (e.Boucher, e.Relief) = (false, 1.3f); }
+				else if (co) { (e.De0, e.De1, e.Bas, e.Taille) = (new(-7, 11, -5), new(7, 27, 5), new(-7, 11, -5), new(14, 16, 10)); e.Miroir = true; }
+				else if (br) { e.L = bras; Couche.Bras(e, cote); (e.Bas, e.Taille, e.CubesJusque, e.Seuil) = (new(cote > 0 ? bx : -bx - bl, 10, -4), new(bl, 18, 8), 3, 3f); }
+				else { e.L = 4; e.Cubes = false; e.De0 = e.Bas = new(cote > 0 ? 1 : -7, 0, -4.5f); e.Taille = new(6, 12, 9); e.De1 = e.De0 + e.Taille; }
+				e.Coupe = (i, j, k) => Coupe(forme, i, j, k, e.L, e.H, e.P);
+				if (te || co) couches[p.Name] = Couche.Faire(e);
+				else
+				{
+					var t = Couche.Faire(e, (0, 12), (0, 6), (6, 12));
+					couches[p.Name] = t[0];
+					if (ja) couches["cuisse " + p.Name] = t[1]; else (couches[p.Name + " upper"], couches[p.Name + " lower"]) = (t[1], t[2]);
+				}
+			}
 			void Armure(string nom)
 			{
-				string n0 = nom.StartsWith("cuisse ") ? nom[7..] : nom;
-				IEnumerable<PlayerSculpt.Piece> d0 = nom.StartsWith("cuisse ") ? d.Thighs : nom.EndsWith("er") ? d.Halves : d.Pieces;
-				PlayerSculpt.Piece p = d0?.FirstOrDefault(q => q.Name == n0);
-				if (p == null || p.Quads == 0 || p.Quads > 2500)
-					return;
-				Vector3 c = n0 == "head" ? new(0, 34, 0.5f) : n0 == "chest" ? new(0, 19, 0) : n0.Contains("arm") ? new((n0.StartsWith("near") ? 1 : -1) * sens * (bx + bl / 2f), 19, 0) : new((n0.StartsWith("near") ? 1 : -1) * sens * 4f, 6, 0);
-				Vector3 g = n0 == "head" ? new(1.08f, 1.05f, 1.08f) : n0 == "chest" ? new(1.07f, 1.02f, 1.1f) : n0.Contains("arm") ? new(1.22f, 1.03f, 1.16f) : new(1.14f, 1.02f, 1.14f);
-				for (int i = p.First * 4; i < (p.First + p.Quads) * 4; i++)
+				if (!couches.TryGetValue(nom, out var v)) return;
+				foreach (VertexPositionColorTexture w in v)
 				{
-					VertexPositionColorTexture q = faces[i];
-					q.Position = c + (q.Position - c) * g;
-					q.TextureCoordinate = new Vector2(q.TextureCoordinate.X * c0.Width / l, q.TextureCoordinate.Y * c0.Height / h);
+					VertexPositionColorTexture q = w;
+					q.TextureCoordinate = new Vector2(w.TextureCoordinate.X * c0.Width / l, w.TextureCoordinate.Y * c0.Height / h);
 					m.V.Add(q);
 				}
 			}
@@ -331,7 +354,7 @@ namespace Foueville
 			pieces.Add(Piece("near leg", () => JambeD(0, 12), new(4, 11, 0), new(4, 1, 0)));
 			pieces.Add(Piece("far leg", () => JambeG(0, 12), new(-4, 11, 0), new(-4, 1, 0)));
 			pieces.Add(Piece("chest", () => Membre(m, s, Forme.Corps, 16, 16, 16, 32, 8, 12, 4, new(-7, 11, -5), new(14, 16, 10), plastron ? 0f : 0.6f, 0, 12, sens), new(0, 19, 0), new(0, 19, 0)));
-			pieces.Add(Piece("head", () => Membre(m, s, Forme.Tete, 0, 0, 32, 0, 8, 8, 8, casque ? new(-7, 26, -6.5f) : new(-9, 26, -8.5f), casque ? new(14, 15, 14) : new(18, 18, 18), casque ? 0f : 1f, 0, 8, sens), new(0, 26, 0), new(0, 35, 0)));
+			pieces.Add(Piece("head", () => Membre(m, s, Forme.Tete, 0, 0, 32, 0, 8, 8, 8, new(-9, 26, -8.5f), new(18, 18, 18), casque ? 0f : 1f, 0, 8, sens), new(0, 26, 0), new(0, 35, 0)));
 			pieces.Add(Piece("near arm", () => BrasD(0, 12), epauleD, epauleD + bas1));
 			pieces.Add(Piece("far arm", () => BrasG(0, 12), epauleG, epauleG + bas1));
 			PlayerSculpt.Piece[] moities =

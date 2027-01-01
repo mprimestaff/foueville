@@ -209,6 +209,13 @@ namespace Foueville
 			}
 		}
 
+		// Où un point du monde tombe à l'écran, s'il est devant nous.
+		public static Vector2? VersEcran(Vector3 p)
+		{
+			object[] a = { p, null };
+			return _versEcran != null && (bool)_versEcran.Invoke(Jeu.G, a) ? (Vector2)a[1] : null;
+		}
+
 		private static void Reperes(SpriteBatch sb)
 		{
 			foreach (var (nom, p, c) in Voyages.Local.Reperes)
@@ -330,7 +337,7 @@ namespace Foueville
 	{
 		public override string Command => "aide";
 		public override string Description => "Les touches et les commandes";
-		protected override void Faire(string[] a) { MenuJeu.Aller(3); if (Fenetres.Ouverte != Fenetres.Sorte.Menu) Fenetres.Ouvrir(Fenetres.Sorte.Menu); }
+		protected override void Faire(string[] a) { MenuJeu.Aller(5); if (Fenetres.Ouverte != Fenetres.Sorte.Menu) Fenetres.Ouvrir(Fenetres.Sorte.Menu); }
 
 	}
 }
