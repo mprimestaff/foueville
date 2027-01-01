@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
 using Terraria;
 using Terraria.Chat;
 using Terraria.GameContent;
@@ -23,9 +24,10 @@ namespace Foueville
 	public class Admin : ModSystem
 	{
 		public enum Acte : byte { Venir, Soigner, Geler, Muet, Droits, Expulser, Bannir, Heure, Pluie, Sauver, Annonce, Boss, Nettoyer }
-		private enum Onglet { Joueurs, Monde, Boss, Objets, Moi }
+		private enum Onglet { Joueurs, Monde, Boss, Objets, Tenues, Moi }
 
 		public static bool Batir, Invincible;
+		public static int Essai = -1; // la tenue essayée, visible de soi seul
 		private static ModKeybind _touche;
 		private static Onglet _onglet;
 		private static int _choisi = -1, _page, _sur = -1;
@@ -47,7 +49,7 @@ namespace Foueville
 		}
 
 		public override void Unload() { _touche = null; On_ChatCommandProcessor.ProcessIncomingMessage -= Parler; }
-		public override void ClearWorld() { _geles.Clear(); _muets.Clear(); (Batir, Invincible, _gele, _choisi, _sur) = (false, false, false, -1, -1); }
+		public override void ClearWorld() { _geles.Clear(); _muets.Clear(); (Batir, Invincible, _gele, _choisi, _sur) = (false, false, false, -1, -1); Essai = -1; }
 
 		public static void Ouvrir()
 		{
@@ -58,6 +60,12 @@ namespace Foueville
 		public override void PostUpdateInput()
 		{
 			if (Fenetres.Ouverte != Fenetres.Sorte.Admin) _ecrit = false;
+			if (!Main.dedServ && Essai >= 0 && !Main.gameMenu && !Main.drawingPlayerChat && !Saisie.Ouverte && Fenetres.Ouverte == Fenetres.Sorte.Rien)
+			{
+				int pas = Presse(Keys.Right) ? 1 : Presse(Keys.Left) ? -1 : 0;
+				if (pas != 0) Essayer((Essai + pas + Garde.Tout.Length) % Garde.Tout.Length);
+				else if (Presse(Keys.Down)) Essayer(-1);
+			}
 			if (!Main.dedServ && !Main.gameMenu && !Main.drawingPlayerChat && !_ecrit && !Saisie.Ouverte && Jeu.Pret && _touche.JustPressed)
 				Ouvrir();
 		}
@@ -215,9 +223,9 @@ namespace Foueville
 			Dessin.Panneau(sb, r);
 			int x = r.X + 18, y = r.Y + 14;
 			Dessin.Texte(sb, "Admin", x, y + 6, Jeu.Or, 1.15f);
-			string[] noms = { "Joueurs", "Monde", "Boss", "Objets", "Moi" };
+			string[] noms = { "Joueurs", "Monde", "Boss", "Objets", "Tenues", "Moi" };
 			for (int i = 0; i < noms.Length; i++)
-				if (B(sb, x + 110 + i * 152, y, 144, noms[i], (int)_onglet == i ? Actif : Bleu)) (_onglet, _page, _sur, _ecrit) = ((Onglet)i, 0, -1, false);
+				if (B(sb, x + 104 + i * 127, y, 121, noms[i], (int)_onglet == i ? Actif : Bleu)) (_onglet, _page, _sur, _ecrit) = ((Onglet)i, 0, -1, false);
 			y += 56;
 			var z = new Rectangle(x, y, l - 36, r.Bottom - y - 18);
 			switch (_onglet)
@@ -226,6 +234,7 @@ namespace Foueville
 				case Onglet.Monde: MondeOnglet(sb, z); break;
 				case Onglet.Boss: Boss(sb, z); break;
 				case Onglet.Objets: Objets(sb, z); break;
+				case Onglet.Tenues: Tenues(sb, z); break;
 				case Onglet.Moi: Moi(sb, z); break;
 			}
 		}
@@ -388,6 +397,32 @@ namespace Foueville
 			if (Dessin.Bouton(sb, new Rectangle(z.Right - 44, z.Bottom - 34, 44, 34), ">", Bleu)) _page = (_page + 1) % pages;
 		}
 
+		private static bool Presse(Keys k) => Main.keyState.IsKeyDown(k) && Main.oldKeyState.IsKeyUp(k);
+
+		private static void Essayer(int n)
+		{
+			Essai = n;
+			Ecran.Annoncer(n < 0 ? "Tu as remis ta tenue." : $"{Garde.Tout[n].Nom} ({n + 1} sur {Garde.Tout.Length})");
+		}
+
+		// Toutes les armures et tenues, portées d'un clic. Rien n'entre dans l'inventaire et les autres joueurs ne voient rien.
+		private static void Tenues(SpriteBatch sb, Rectangle z)
+		{
+			const int col = 5, lig = 9;
+			int total = Garde.Tout.Length, pages = (total + col * lig - 1) / (col * lig), l = (z.Width - (col - 1) * 6) / col;
+			_page = Math.Clamp(_page, 0, pages - 1);
+			if (z.Contains(Main.mouseX, Main.mouseY) && PlayerInput.ScrollWheelDeltaForUI != 0) _page = Math.Clamp(_page - Math.Sign(PlayerInput.ScrollWheelDeltaForUI), 0, pages - 1);
+			for (int i = 0; i < col * lig && _page * col * lig + i < total; i++)
+			{
+				int n = _page * col * lig + i;
+				if (Dessin.Bouton(sb, new Rectangle(z.X + i % col * (l + 6), z.Y + i / col * 42, l, 37), Garde.Tout[n].Nom, n == Essai ? Actif : Bleu)) Essayer(n == Essai ? -1 : n);
+			}
+			Dessin.Texte(sb, "F5 pour te voir. Menu fermé : flèches gauche et droite pour changer, flèche du bas pour enlever.", z.Center.X, z.Bottom - 62, Pale, 0.85f, 0.5f);
+			if (Dessin.Bouton(sb, new Rectangle(z.X, z.Bottom - 34, 44, 34), "<", Bleu)) _page = (_page + pages - 1) % pages;
+			Dessin.Texte(sb, $"Page {_page + 1} sur {pages}, {total} tenues", z.Center.X, z.Bottom - 26, Pale, 1f, 0.5f);
+			if (Dessin.Bouton(sb, new Rectangle(z.Right - 44, z.Bottom - 34, 44, 34), ">", Bleu)) _page = (_page + 1) % pages;
+		}
+
 		private static void Moi(SpriteBatch sb, Rectangle z)
 		{
 			int y = z.Y;
@@ -409,6 +444,13 @@ namespace Foueville
 	public class AdminJoueur : ModPlayer
 	{
 		private bool Moi => Player.whoAmI == Main.myPlayer && !Main.dedServ && Admin.Invincible;
+		public override void FrameEffects()
+		{
+			if (Main.dedServ || Player.whoAmI != Main.myPlayer || Admin.Essai < 0 || Admin.Essai >= Garde.Tout.Length) return;
+			var (_, tete, corps, jambes) = Garde.Tout[Admin.Essai];
+			(Player.head, Player.body, Player.legs) = (tete > 0 ? tete : -1, corps > 0 ? corps : -1, jambes > 0 ? jambes : -1);
+		}
+
 		public override bool ImmuneTo(Terraria.DataStructures.PlayerDeathReason r, int c, bool e) => Moi;
 		public override bool PreKill(double d, int s, bool p, ref bool son, ref bool sang, ref Terraria.DataStructures.PlayerDeathReason r) => !Moi;
 	}

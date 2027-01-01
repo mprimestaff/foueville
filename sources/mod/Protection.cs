@@ -71,22 +71,53 @@ namespace Foueville
 				Chasser(Jeu.G.Mobs);
 		}
 
-		// Aucun monstre dans le spawn. Les habitants, les petits animaux et les boss restent.
+		// Aucun monstre dans le spawn, sauf ceux qui comptent pour un événement : les enlever bloquerait l'invasion.
+		// Les habitants, les petits animaux et les boss restent ; quand un boss est là, ses sbires aussi.
 		private static void Chasser(Mobs m)
 		{
 			if (m == null || !Etat.Fonde || Chantier)
+				return;
+			Alerter();
+			if (Main.pumpkinMoon || Main.snowMoon || BossPres(m))
 				return;
 			for (int i = m.Count - 1; i >= 0; i--)
 			{
 				if (i >= m.Count)
 					continue;
 				Mob q = m[i];
-				if ((m.KindAt(q.Kind).Flags & (MobFlags.Town | MobFlags.Critter | MobFlags.Boss)) == 0 && Etat.Protege((int)MathF.Floor(q.Position.X), (int)MathF.Floor(q.Position.Y), (int)MathF.Floor(q.Position.Z)))
+				if ((m.KindAt(q.Kind).Flags & (MobFlags.Town | MobFlags.Critter | MobFlags.Boss)) == 0 && Etat.Protege((int)MathF.Floor(q.Position.X), (int)MathF.Floor(q.Position.Y), (int)MathF.Floor(q.Position.Z)) && !Envahisseur(m.KindAt(q.Kind).Id))
 				{
 					m.Remove(q.Serial);
 					Chasses++;
 				}
 			}
+		}
+
+		private static bool Envahisseur(int id)
+		{
+			if (Main.invasionType > 0 && Main.invasionSize > 0 && id > 0 && NPC.GetNPCInvasionGroup(id) == Main.invasionType)
+				return true;
+			return Main.slimeRain && Terraria.ID.ContentSamples.NpcsByNetId.TryGetValue(id, out NPC n) && n.type >= 0 && n.type < Main.slimeRainNPC.Length && Main.slimeRainNPC[n.type];
+		}
+
+		private static bool BossPres(Mobs m)
+		{
+			for (int i = 0; i < m.Count; i++)
+				if (!m[i].Dead && (m.KindAt(m[i].Kind).Flags & MobFlags.Boss) != 0 && Math.Abs(m[i].Position.X - Etat.X) < Etat.Rayon + 60 && Math.Abs(m[i].Position.Z - Etat.Z) < Etat.Rayon + 60)
+					return true;
+			return false;
+		}
+
+		private static bool _siege;
+
+		// Prévient une fois quand le spawn n'est plus un abri, et une fois quand il le redevient.
+		private static void Alerter()
+		{
+			bool siege = Main.pumpkinMoon || Main.snowMoon || Main.invasionType > 0 && Main.invasionSize > 0 && Main.invasionDelay <= 0 && Math.Abs(Main.invasionX - Main.spawnTileX) < 0.5;
+			if (siege == _siege)
+				return;
+			_siege = siege;
+			Factions.Dire(-1, siege ? "Le spawn est attaqué ! Les monstres peuvent y entrer : défendez-le." : "L'attaque est finie : le spawn est de nouveau un abri.", siege ? Jeu.Rouge : Jeu.Vert);
 		}
 
 		public static int Chasses;

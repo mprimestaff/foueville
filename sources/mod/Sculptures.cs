@@ -1,3 +1,4 @@
+using Terraria.ID;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -19,7 +20,7 @@ namespace Foueville
 	// Chaque bête est posée en direct, image par image, puis envoyée à la carte graphique : pas d'images d'animation figées.
 	public class Sculptures : ModSystem
 	{
-		internal enum Piece : byte { Autre, Tete, Bras, Coude, Jambe, Genou, Avant, Arriere, Jarret, Aile, Queue, Queue2, Cape, Croc, Dard, Elytre, Robe, Langue, Machoire, MachoireHaut, MachoireBas, Nerf, Roue, Couronne, Lame }
+		internal enum Piece : byte { Autre, Tete, Bras, Coude, Jambe, Genou, Avant, Arriere, Jarret, Aile, Queue, Queue2, Cape, Croc, Dard, Elytre, Robe, Langue, Machoire, MachoireHaut, MachoireBas, Nerf, Roue, Couronne, Lame, Vrille, Helice, Avale, Ruban, Pendue }
 
 		internal class Modele
 		{
@@ -34,10 +35,11 @@ namespace Foueville
 			public object Fixe; // modèle rangé une fois pour toutes dans la carte graphique, une tranche par pièce
 			public VertexBuffer Sommets;
 			public int[] Tranches;
-			public bool Lourd => N > 700;
+			public bool Lourd => N > 700 || Qui > 0;
 			public bool Vole => Allure == "vole";
 			public bool Flotte => Allure == "flotte";
-			public bool Quatre, Insecte, APattes;
+			public int Qui; // les boss ont leurs propres manières
+			public bool Quatre, Insecte, APattes, Poste, PosteFlotte;
 
 			public Texture2D Image()
 			{
@@ -93,6 +95,9 @@ namespace Foueville
 			Protection.Brancher(typeof(EntityRenderer), "BlockOf", (HookBloc)Bloc, typeof(NPC), typeof(MobKind).MakeByRefType(), typeof(bool), typeof(bool));
 			Protection.Brancher(typeof(EntityRenderer), "MinionModelOf", (Func<OrigFamilier, object, int, bool, object>)Familier, typeof(int), typeof(bool));
 			Protection.Brancher(typeof(EntityRenderer), "DrawBody", (Action<OrigCorps, object, object, int, Matrix, Vector3, float>)Corps, _corps, typeof(int), typeof(Matrix), typeof(Vector3), typeof(float));
+			Protection.Brancher(typeof(MinionBridge), "Describe", (Func<OrigDecrire, int, int, Func<int, int>, MinionKind>)Decrire, typeof(int), typeof(int), typeof(Func<int, int>));
+			_dessiner = typeof(EntityRenderer).GetMethod("DrawBody", Jeu.Tout, null, new[] { _corps, typeof(int), typeof(Matrix), typeof(Vector3), typeof(float) }, null);
+			Protection.Brancher(typeof(EntityRenderer), "DrawMinionParts", (HookPoste)Poste, typeof(Minions), typeof(Minion), typeof(MinionKind).MakeByRefType(), typeof(Projectile), typeof(Texture2D), typeof(int), typeof(int), typeof(float), typeof(Vector3), typeof(bool), typeof(Vector3), typeof(float));
 			Protection.Brancher(typeof(VoxelGame), "ShowRideModel", (Func<OrigMonture, VoxelGame, Player, bool, bool>)Monture, typeof(Player), typeof(bool));
 			Protection.Brancher(typeof(VoxelGame), "PutMateRide", (Action<OrigPoser, VoxelGame, Player, object, PlayerBody.Pose, bool, float>)MontureDe, typeof(Player), typeof(VoxelGame).GetNestedType("NetBody", BindingFlags.NonPublic), typeof(PlayerBody.Pose), typeof(bool), typeof(float));
 		}
@@ -132,8 +137,10 @@ namespace Foueville
 				m.Cote[i] = cote && n[^1] == 'd' ? -1f : 1f;
 				if (n.StartsWith("nerf")) { m.Rang[i] = n[^1] - '0'; n = "nerf"; }
 				if (cote) n = n[..^1];
-				m.Sorte[i] = n switch { "tete" => Piece.Tete, "couronne" => Piece.Couronne, "lame" => Piece.Lame, "bras" => Piece.Bras, "coude" => Piece.Coude, "jambe" => Piece.Jambe, "genou" => Piece.Genou, "av" => Piece.Avant, "ar" => Piece.Arriere, "jarret" => Piece.Jarret, "aile" => Piece.Aile, "queue" => Piece.Queue, "queue2" => Piece.Queue2, "cape" => Piece.Cape, "croc" => Piece.Croc, "dard" => Piece.Dard, "elytre" => Piece.Elytre, "robe" => Piece.Robe, "langue" => Piece.Langue, "machoire" => Piece.Machoire, "machoireh" => Piece.MachoireHaut, "machoireb" => Piece.MachoireBas, "nerf" => Piece.Nerf, "roueav" or "rouear" => Piece.Roue, _ => Piece.Autre };
+				m.Sorte[i] = n switch { "tete" => Piece.Tete, "couronne" => Piece.Couronne, "lame" => Piece.Lame, "vrille" => Piece.Vrille, "helice" => Piece.Helice, "bras" => Piece.Bras, "coude" => Piece.Coude, "jambe" => Piece.Jambe, "genou" => Piece.Genou, "av" => Piece.Avant, "ar" => Piece.Arriere, "jarret" => Piece.Jarret, "aile" => Piece.Aile, "queue" => Piece.Queue, "queue2" => Piece.Queue2, "cape" => Piece.Cape, "croc" => Piece.Croc, "dard" => Piece.Dard, "elytre" => Piece.Elytre, "robe" => Piece.Robe, "langue" => Piece.Langue, "machoire" => Piece.Machoire, "machoireh" => Piece.MachoireHaut, "machoireb" => Piece.MachoireBas, "nerf" => Piece.Nerf, "roueav" or "rouear" => Piece.Roue, "rubans" => Piece.Ruban, "jambes" => Piece.Pendue, "corps" when m.Nom == "roi" => Piece.Avale, _ => Piece.Autre };
 			}
+			m.Qui = m.Nom switch { "roi" => 1, "cthulhu" or "jumeau" => 2, "cthulhu2" or "jumeau2" => 3, "ver" => 4, "cerveau" => 5, "abeille" => 6, "crane" => 7, "main" => 8, "plantera" => 9, "plantera2" => 10, "golem" => 11, "golemt" => 12, "duc" => 13, "cerf" => 14, "cultiste" => 15, "imper" => 16, _ => 0 };
+			m.Poste = m.Allure.StartsWith("poste"); m.PosteFlotte = m.Allure == "postef";
 			m.Quatre = m.Sorte.Contains(Piece.Avant);
 			m.Insecte = m.Allure == "insecte";
 			m.APattes = m.Quatre || m.Sorte.Contains(Piece.Jambe);
@@ -158,8 +165,9 @@ namespace Foueville
 			public int Type;
 			public Vector3 Ou;
 			public double Vu, Touche = -9, Coup = -9, Saut = -9;
-			public float Marche, Vitesse, Verticale, Pas, Air, Course, Hasard, Cap, Virage, Tete, Nuque, Rougi;
+			public float Bal, BalV, Lat, LatV, Saut2, Saut2V, Avance, Monte, Charge, Marche, Vitesse, Verticale, Pas, Air, Course, Hasard, Cap, Virage, Tete, Nuque, Rougi;
 			public bool Neuf = true;
+			public int Tirs = -1;
 			public uint Image;
 			public Modele M;
 			public object Corps;
@@ -210,11 +218,30 @@ namespace Foueville
 			// La longueur du pas suit la taille : les pieds ne glissent pas.
 			s.Pas = (s.Pas + Math.Min(d, 1f) / Math.Max(0.6f, taille * (1.15f + s.Course * 0.5f))) % 1f;
 			float cap = MathF.Atan2(devant.Z, devant.X);
+			// Ce qui pend a du poids : il reste en arrière quand le corps accélère, dépasse quand il freine, puis se calme.
+			float avance = s.Neuf || d > 3f ? 0f : (e.X * devant.X + e.Z * devant.Z) / dt, monte = s.Neuf ? 0f : MathHelper.Clamp(vy, -40f, 40f);
+			float pousse = s.Neuf ? 0f : MathHelper.Clamp(avance - s.Avance, -6f, 6f), leve = s.Neuf ? 0f : MathHelper.Clamp(monte - s.Monte, -8f, 8f);
+			(s.Avance, s.Monte) = (Vers(s.Avance, avance, 16f), Vers(s.Monte, monte, 16f));
+			float lourd = MathHelper.Clamp(1.5f / MathF.Sqrt(MathF.Max(0.4f, taille)), 0.55f, 1.5f); // un géant balance lentement
+			Ressort(ref s.Bal, ref s.BalV, pousse * 34f, 62f * lourd * lourd, 5.2f * lourd, dt, 26f);
+			Ressort(ref s.Lat, ref s.LatV, s.Virage * 10f, 54f * lourd * lourd, 5f * lourd, dt, 22f);
+			Ressort(ref s.Saut2, ref s.Saut2V, leve * 1.1f, 90f * lourd * lourd, 6f * lourd, dt, 1f);
+			s.Charge = Vers(s.Charge, MathHelper.Clamp((MathF.Sqrt(avance * avance + monte * monte) - 11f) / 9f, 0f, 1f) * (avance > -2f ? 1f : 0f), s.Neuf ? 60f : 7f);
 			s.Virage = Vers(s.Virage, s.Neuf ? 0f : MathHelper.Clamp(Angle(cap - s.Cap) / dt, -6f, 6f), 8f);
 			s.Cap = cap;
 			s.Ou = ou;
 			s.Vu = _temps;
 			s.Neuf = false;
+		}
+
+		private static void Ressort(ref float x, ref float v, float pousse, float raideur, float frein, float dt, float max)
+		{
+			for (int i = dt > 0.02f ? 1 + (int)(dt / 0.02f) : 1, n = i; i > 0; i--)
+			{
+				v += (pousse * 6f - raideur * x - frein * v) * (dt / n);
+				x = MathHelper.Clamp(x + v * (dt / n), -max, max);
+				if (MathF.Abs(x) >= max) v = 0f;
+			}
 		}
 
 		private static float Adoucir(float x) => x * x * (3f - 2f * x);
@@ -223,7 +250,7 @@ namespace Foueville
 		// ---- Les gestes. Angles en degrés : X roule sur le côté, Y tourne, Z penche vers l'avant ou l'arrière (positif : vers le haut et l'avant pour un membre qui pend).
 		private struct Allure
 		{
-			public float T, Marche, Course, Air, Vol, Pas, Montee, Virage, Coup, Touche, Tete, Nuque, H;
+			public float T, Marche, Course, Air, Vol, Pas, Montee, Virage, Coup, Touche, Tete, Nuque, H, Bal, Lat, Gel, Charge;
 			public Modele M;
 		}
 
@@ -235,8 +262,12 @@ namespace Foueville
 			float arme = Pic(a.Coup, 0f, 0.28f, 0.42f), frappe = Pic(a.Coup, 0.3f, 0.46f, 1f);
 			// Les boss rugissent de temps en temps : la tête se lève, la gueule s'ouvre en grand et tremble.
 			float cycle = (a.T * 0.13f + a.H) % 1f, rugit = a.M.Lourd && a.Coup < 0f ? Pic(cycle, 0.80f, 0.86f, 0.99f) : 0f, tremble = rugit * MathF.Sin(a.T * 46f), force = a.M.Lourd ? 1.7f : 1f;
+			float bal = a.Bal, lat = a.Lat, ch = a.Charge;
 			switch (p)
 			{
+				case Piece.Avale: return new(7f * MathF.Sin(a.T * 0.7f) - lat * 0.8f, 16f * MathF.Sin(a.T * 0.31f + a.H * 9f), 9f * MathF.Sin(a.T * 0.9f) - bal * 0.8f - a.Gel * 9f); // le ninja flotte, avec un temps de retard sur la gelée
+				case Piece.Ruban: return new(4f * MathF.Sin(a.T * 1.3f) + lat * 0.9f, 5f * MathF.Sin(a.T * 0.9f + 1f), 5f * MathF.Sin(a.T * 1.7f + a.H * 7f) - m * 12f - bal * 1.2f + a.Montee * 0.8f);
+				case Piece.Pendue: return new(2f * MathF.Sin(a.T * 1.1f) + lat * 0.5f, 0, 4f * MathF.Sin(a.T * 1.5f + a.H * 5f) - m * 18f - ch * 16f - bal * 0.9f);
 				case Piece.Jambe:
 					return a.M.Vole ? new(0, 0, -16f + 7f * MathF.Sin(a.T * 3f + c) - 6f * a.Marche) : new(0, 0, m * ampl * s * c + a.Air * (c * 16f + 8f) - frappe * 6f * c);
 				case Piece.Genou:
@@ -247,7 +278,7 @@ namespace Foueville
 					// Bras tendus des morts-vivants : ils tanguent ; les autres balancent en sens opposé des jambes.
 					float balance = -m * (15f + 14f * a.Course) * s * c, leve = souffle * 2.5f * r + c * 1.5f * MathF.Sin(a.T * 0.8f + a.H * 9f);
 					float coup = c < 0f ? arme * 52f - frappe * 38f : arme * 22f - frappe * 20f;
-					return new(c * (-3f * r - a.Air * 24f - a.Touche * 18f), c * 5f * MathF.Sin(a.T * 1.1f + a.H * 5f) * r - c * frappe * 14f, balance + leve + coup + a.Air * 18f + a.Touche * 24f);
+					return new(c * (-3f * r - a.Air * 24f - a.Touche * 18f), c * 5f * MathF.Sin(a.T * 1.1f + a.H * 5f) * r - c * frappe * 14f, balance + leve + coup + a.Air * 18f + a.Touche * 24f - bal * (a.M.Lourd ? 0.7f : 0.45f));
 				}
 				case Piece.Coude:
 					return new(0, 0, 4f + 3f * MathF.Sin(a.T * 1.3f + c + a.H * 4f) + m * 9f * (0.5f - 0.5f * s * c) + arme * 34f - frappe * 8f + a.Course * 12f);
@@ -284,34 +315,38 @@ namespace Foueville
 							float v = a.T * 5.2f + a.H * 6f;
 							return new(c * 3f * MathF.Sin(v * 0.5f), c * (6f + (17f + 9f * a.Marche) * MathF.Sin(v)), 4f * MathF.Cos(v));
 						}
-						float bat = MathF.Sin(w + 0.45f * MathF.Sin(w));
-						return new(c * (13f + (27f + 8f * a.Marche) * bat), c * (-8f * MathF.Cos(w) - 10f * a.Marche), 6f * MathF.Cos(w));
+						if (a.M.Qui == 6) { float z = a.T * 44f; return new(c * (10f + 19f * MathF.Sin(z)), c * (6f * MathF.Cos(z) - ch * 24f), 7f * MathF.Cos(z)); } // l'abeille bourdonne
+						float bat = MathF.Sin(w + 0.45f * MathF.Sin(w)) * (1f - 0.75f * ch);
+						return new(c * (13f + (27f + 8f * a.Marche) * bat), c * (-8f * MathF.Cos(w) - 10f * a.Marche - ch * 34f), 6f * MathF.Cos(w) - bal * 0.3f);
 					}
 					float ouvre = MathF.Max(a.Air, MathF.Max(a.Touche, frappe * 0.6f)), plie = 1f - ouvre;
 					return new(c * (34f * plie + ouvre * 34f * MathF.Sin(a.T * 22f)), -c * 66f * plie, 0);
 				}
+				case Piece.Vrille: return new(0, a.T * (c > 0f ? 50f : -34f) * (1f + 2f * frappe) % 360f, 0);
+				case Piece.Helice: return new(a.T * (c > 0f ? 70f : -48f) % 360f, 0, 0);
 				case Piece.Tete:
 				{
+					if (a.M.Poste) return new(0, a.Tete, a.Nuque + 7f * Pic(a.Coup, 0f, 0.1f, 0.6f)); // elle vise, et le tir la relève
 					float curieux = MathF.Sin(a.T * 0.43f + a.H * 20f) * MathF.Sin(a.T * 0.19f + a.H * 11f);
-					return new(3f * MathF.Sin(a.T * 0.7f + a.H * 8f) * r + a.Touche * 10f, a.Tete + 20f * curieux * r * (Math.Abs(a.Tete) < 1f ? 1f : 0.15f), a.Nuque + 1.8f * souffle * r + rugit * 15f + tremble * 1.6f + (arme * 10f - frappe * 15f) * (a.M.Lourd ? 1f : 0f) + m * 3f * MathF.Sin(2f * t) + arme * 14f - frappe * 24f + a.Touche * 16f);
+					return new(3f * MathF.Sin(a.T * 0.7f + a.H * 8f) * r + a.Touche * 10f, a.Tete + 20f * curieux * r * (Math.Abs(a.Tete) < 1f ? 1f : 0.15f), a.Nuque + 1.8f * souffle * r + rugit * 15f + tremble * 1.6f + (arme * 10f - frappe * 15f) * (a.M.Lourd ? 1f : 0f) + m * 3f * MathF.Sin(2f * t) + arme * 14f - frappe * 24f + a.Touche * 16f - bal * 0.35f - ch * 8f);
 				}
 				case Piece.Couronne:
 				{
 					// Elle ballotte avec un temps de retard sur la gelée et se soulève quand il retombe.
 					float w = a.T * 4.6f + a.H * 8f - 0.9f;
-					return new(4f * MathF.Sin(w * 0.5f) + a.Virage * 2f, 0, 3.5f * MathF.Sin(w) - MathHelper.Clamp(a.Montee, -12f, 12f) * 0.9f + frappe * 9f);
+					return new(4f * MathF.Sin(w * 0.5f) + lat * 0.9f, 0, 3.5f * MathF.Sin(w) - bal * 0.9f - a.Gel * 14f - MathHelper.Clamp(a.Montee, -12f, 12f) * 0.9f + frappe * 9f);
 				}
 				case Piece.Lame: return new(0, 0, -(a.T * (900f + 500f * frappe)) % 360f);
 				case Piece.Machoire: return new(0, 0, -2.5f - 2f * souffle - arme * 30f + frappe * 4f - a.Touche * 16f);
-				case Piece.MachoireHaut: return new(tremble * 1.2f, 0, 3f + 4f * souffle + rugit * 17f + arme * 26f * force - frappe * 14f + a.Touche * 10f + m * 6f * MathF.Abs(s));
-				case Piece.MachoireBas: return new(tremble * 1.2f, 0, -3f - 4f * souffle - rugit * 24f - arme * 22f * force + frappe * 9f - a.Touche * 10f - m * 4f * MathF.Abs(s));
+				case Piece.MachoireHaut: return new(tremble * 1.2f, 0, ch * 20f + Mache(in a) * 9f + 3f + 4f * souffle + rugit * 17f + arme * 26f * force - frappe * 14f + a.Touche * 10f + m * 6f * MathF.Abs(s));
+				case Piece.MachoireBas: return new(tremble * 1.2f, 0, -ch * 24f - Mache(in a) * 12f - 3f - 4f * souffle - rugit * 24f - arme * 22f * force + frappe * 9f - a.Touche * 10f - m * 4f * MathF.Abs(s));
 				case Piece.Langue: return new(4f * MathF.Sin(a.T * 2.3f) + tremble * 5f, 9f * MathF.Sin(a.T * 1.7f + a.H * 3f), 6f * MathF.Sin(a.T * 3.1f) + m * 8f * s);
-				case Piece.Queue: return new(0, -a.Virage * 7f + (10f + 10f * m) * MathF.Sin(a.M.Flotte ? a.T * 5f : m > 0.3f ? t : a.T * 2.1f + a.H * 5f), 3f * souffle - 8f * a.Course - a.Montee * 1.2f + arme * 12f);
-				case Piece.Queue2: return new(0, -a.Virage * 9f + (13f + 11f * m) * MathF.Sin((a.M.Flotte ? a.T * 5f : m > 0.3f ? t : a.T * 2.1f + a.H * 5f) - 1.1f), 5f * MathF.Sin(a.T * 1.9f + a.H * 6f - 0.8f));
-				case Piece.Cape: return new(2f * MathF.Sin(a.T * 1.3f), 0, -3f + 2.5f * souffle - m * (20f + 26f * a.Course) + m * 5f * MathF.Sin(2f * t) + MathHelper.Clamp(a.Montee, -10f, 4f) * 5f);
-				case Piece.Robe: return new(m * 4f * s + 1.2f * souffle, 0, -m * 5f + m * 3f * MathF.Sin(2f * t));
-				case Piece.Croc: return new(0, -c * (6f + 9f * MathF.Sin(a.T * 3.4f + a.H * 4f) + arme * 30f - frappe * 26f), 2f * souffle);
-				case Piece.Dard: return new(0, 4f * MathF.Sin(a.T * 1.6f + a.H * 5f), 5f * MathF.Sin(a.T * 2.6f + a.H * 5f) + frappe * 38f - arme * 10f);
+				case Piece.Queue: return new(0, -lat * 1.3f + (10f + 10f * m + (a.M.Qui == 13 ? 8f : 0f)) * MathF.Sin(a.M.Flotte ? a.T * 5f : m > 0.3f ? t : a.T * 2.1f + a.H * 5f), 3f * souffle - 8f * a.Course - a.Montee * 1.2f + arme * 12f - bal * 0.5f);
+				case Piece.Queue2: return new(0, -lat * 1.9f + (13f + 11f * m + (a.M.Qui == 13 ? 12f : 0f)) * MathF.Sin((a.M.Flotte ? a.T * 5f : m > 0.3f ? t : a.T * 2.1f + a.H * 5f) - 1.1f), 5f * MathF.Sin(a.T * 1.9f + a.H * 6f - 0.8f) - bal * 0.9f);
+				case Piece.Cape: return new(2f * MathF.Sin(a.T * 1.3f) + lat * 0.8f, 0, -bal * 1.1f + -3f + 2.5f * souffle - m * (20f + 26f * a.Course) + m * 5f * MathF.Sin(2f * t) + MathHelper.Clamp(a.Montee, -10f, 4f) * 5f);
+				case Piece.Robe: return new(m * 4f * s + 1.2f * souffle + lat * 0.45f, 0, -bal * 0.6f - ch * 10f - m * 5f + m * 3f * MathF.Sin(2f * t));
+				case Piece.Croc: return new(0, -c * (6f + 9f * MathF.Sin(a.T * 3.4f + a.H * 4f) + arme * 30f - frappe * 26f + ch * 16f), 2f * souffle - bal * 0.3f);
+				case Piece.Dard: return new(lat * 0.6f, 4f * MathF.Sin(a.T * 1.6f + a.H * 5f), (a.M.Qui == 6 ? 4f * MathF.Sin(a.T * 7f) * (1f - m) + ch * 34f : 0f) - bal * 0.9f + 5f * MathF.Sin(a.T * 2.6f + a.H * 5f) + frappe * 38f - arme * 10f);
 				case Piece.Elytre: return new(-c * (a.Air * 48f + a.Touche * 30f), c * a.Air * 16f, 0);
 				case Piece.Nerf:
 				{
@@ -319,11 +354,20 @@ namespace Foueville
 					float w = a.T * 2.7f + rang * 0.95f + a.H * 9f;
 					float vif = a.M.Lourd ? 1.35f + rugit : 1f;
 					if (a.M.Nom == "imper") return new((rang == 0 ? 1f : -1f) * (4f + 3f * MathF.Sin(a.T * 1.7f + a.H * 9f)) + a.Virage * 2f, 0, 3f * MathF.Sin(a.T * 1.3f + rang) - m * 14f + a.Montee * 0.9f); // la robe ondule, elle ne se tord pas
-					return new(11f * vif * MathF.Sin(w) + a.Virage * 3f, 9f * vif * MathF.Sin(w * 0.8f + 1f), 11f * vif * MathF.Cos(w) - m * 20f + a.Montee * 1.5f + frappe * 24f * MathF.Sin(rang * 2f));
+					float calme = 1f - 0.55f * ch, fouet = ch * 5f * MathF.Sin(a.T * 21f + rang * 1.7f);
+					return new(11f * vif * calme * MathF.Sin(w) + lat * 0.9f + fouet, 9f * vif * calme * MathF.Sin(w * 0.8f + 1f) - lat * 0.7f, 11f * vif * calme * MathF.Cos(w) - bal * 1.1f + fouet - m * 20f * calme + a.Montee * 1.5f + frappe * 24f * MathF.Sin(rang * 2f));
 				}
 				case Piece.Roue: return new(0, 0, -a.Pas * 360f);
 			}
 			return Vector3.Zero;
+		}
+
+		// Les gueules vivantes mâchonnent, le crâne claque des dents par crises.
+		private static float Mache(in Allure a)
+		{
+			if (a.M.Qui is 3 or 10) { float q = a.T * (a.M.Qui == 3 ? 5.2f : 3.4f) + a.H * 6f; return MathF.Max(0f, MathF.Sin(q + 0.6f * MathF.Sin(q))) * (1f - a.Charge); }
+			if (a.M.Qui == 7) { float q = (a.T * 0.21f + a.H) % 1f; return q > 0.62f && q < 0.86f ? 0.55f * MathF.Max(0f, MathF.Sin(a.T * 27f)) : 0f; }
+			return 0f;
 		}
 
 		private static Matrix Tourne(Vector3 d) => Matrix.CreateRotationZ(MathHelper.ToRadians(d.Z)) * Matrix.CreateRotationX(MathHelper.ToRadians(d.X)) * Matrix.CreateRotationY(MathHelper.ToRadians(d.Y));
@@ -332,6 +376,7 @@ namespace Foueville
 		private static Matrix Ensemble(in Allure a, bool cavalier)
 		{
 			Modele m = a.M;
+			if (m.Poste) return Matrix.CreateTranslation(0f, m.PosteFlotte ? 1.1f * MathF.Sin(a.T * 1.7f + a.H * 7f) : 0f, 0f);
 			float t = a.Pas * MathF.Tau, souffle = MathF.Sin(a.T * 1.9f + a.H * 6f), arme = Pic(a.Coup, 0f, 0.28f, 0.42f), frappe = Pic(a.Coup, 0.3f, 0.46f, 1f);
 			float haut = 0f, avance = 0f, roule = 0f, tourne = 0f, penche = 0f, etire = 1f + 0.012f * souffle * (1f - a.Marche);
 			if (m.APattes && !m.Vole)
@@ -350,20 +395,42 @@ namespace Foueville
 			}
 			else
 				etire = 1f + 0.03f * souffle;
+			float gonfle = 1f, file = 1f;
+			switch (m.Qui)
+			{
+				case 5: gonfle += 0.055f * (MathF.Pow(MathF.Max(0f, MathF.Sin(a.T * 3.7f)), 6f) + 0.6f * MathF.Pow(MathF.Max(0f, MathF.Sin(a.T * 3.7f - 0.95f)), 6f)); break; // deux battements, comme un cœur
+				case 9: case 10: gonfle += 0.03f * MathF.Sin(a.T * 2.1f); roule += 5f * MathF.Sin(a.T * 0.8f + a.H * 3f); break;
+				case 2: case 3: roule += 4f * MathF.Sin(a.T * 0.9f) * (1f - a.Charge); penche += 4f * MathF.Sin(a.T * 1.3f + 1f) * (1f - a.Marche); break;
+				case 7: haut += m.Haut * 0.02f * MathF.Sin(a.T * 1.7f); roule += 5f * MathF.Sin(a.T * 1.1f + a.H * 5f); break;
+				case 11: case 14: { float pose = MathF.Pow(MathF.Abs(MathF.Sin(t)), 8f) * a.Marche; haut -= pose * m.Haut * 0.012f; etire -= pose * 0.035f; break; } // chaque pas écrase le sol
+				case 13: penche += 5f * MathF.Sin(a.T * 2.5f) * a.Marche; tourne += 5f * MathF.Sin(a.T * 2.5f + 0.9f) * (0.4f + a.Marche); break; // il nage
+				case 6: haut += m.Haut * 0.012f * MathF.Sin(a.T * 9f); break;
+				case 15: case 16: haut += m.Haut * 0.02f * MathF.Sin(a.T * 1.4f); break;
+			}
+			if (m.Lourd)
+			{
+				// Une charge l'allonge dans la direction de l'élan, le freinage le tasse.
+				file = 1f + 0.13f * a.Charge; etire *= 1f - 0.05f * a.Charge;
+				penche -= a.Charge * (m.Qui is 2 or 3 or 4 or 9 or 10 ? 0f : 9f);
+				float cri = (a.T * 0.13f + a.H) % 1f, secoue = a.Coup < 0f ? Pic(cri, 0.80f, 0.86f, 0.99f) : 0f;
+				avance += secoue * 0.006f * m.Haut * MathF.Sin(a.T * 52f); gonfle += secoue * 0.03f;
+			}
 			if (m.Nom is "slime" or "roi")
 			{
 				// Une gelée : elle s'étire en l'air, s'écrase au sol et tremblote au repos.
-				etire = 1f + MathHelper.Clamp(a.Montee * 0.03f, -0.1f, 0.26f) + 0.045f * MathF.Sin(a.T * 4.6f + a.H * 8f) - arme * 0.2f + frappe * 0.16f;
+				etire = 1f + MathHelper.Clamp(a.Montee * 0.03f, -0.1f, 0.26f) + 0.045f * MathF.Sin(a.T * 4.6f + a.H * 8f) - arme * 0.2f + frappe * 0.16f + a.Gel * 0.28f;
+				etire = MathHelper.Clamp(etire, 0.74f, 1.30f);
 				haut = roule = penche = 0f;
 			}
 			roule += MathHelper.Clamp(a.Virage, -4f, 4f) * (m.Vole || m.Flotte ? 6f : 1.6f);
+			penche += a.Bal * (m.Vole || m.Flotte ? 0.45f : 0.2f); roule += a.Lat * 0.15f;
 			penche += a.Touche * 13f + arme * 7f - frappe * (m.Quatre ? 7f : 13f);
 			avance += (frappe * 0.1f - arme * 0.05f - a.Touche * 0.07f) * m.Haut;
-			if (cavalier) (haut, avance, roule, penche, tourne, etire) = (haut * 0.35f, 0f, roule * 0.35f, penche * 0.2f, 0f, 1f);
+			if (cavalier) (haut, avance, roule, penche, tourne, etire) = (haut * 0.35f, 0f, roule * 0.35f, penche * 0.2f, 0f, 1f); if (cavalier) (gonfle, file) = (1f, 1f);
 			float large = 1f / MathF.Sqrt(etire);
 			bool centre = m.Vole || m.Flotte && m.Nom != "slime";
 			var c = new Vector3(0f, centre ? -m.Haut * 0.5f : 0f, 0f);
-			return Matrix.CreateTranslation(c) * Matrix.CreateScale(large, etire, large) * Tourne(new Vector3(roule, tourne, penche)) * Matrix.CreateTranslation(-c + new Vector3(avance, haut, 0f));
+			return Matrix.CreateTranslation(c) * Matrix.CreateScale(large * gonfle * file, etire * gonfle, large * gonfle) * Tourne(new Vector3(roule, tourne, penche)) * Matrix.CreateTranslation(-c + new Vector3(avance, haut, 0f));
 		}
 
 		private static readonly Matrix[] _pieces = new Matrix[64];
@@ -375,7 +442,7 @@ namespace Foueville
 			Matrix tout = Ensemble(in a, cavalier) * vers;
 			for (int i = 0; i < m.Sorte.Length; i++)
 			{
-				Matrix q = Matrix.CreateTranslation(-m.Pivot[i]) * Tourne(Geste(m.Sorte[i], m.Cote[i], m.Rang[i], in a)) * Matrix.CreateTranslation(m.Pivot[i]);
+				Matrix q = Matrix.CreateTranslation(-m.Pivot[i] - (m.Poste && m.Sorte[i] == Piece.Tete ? new Vector3(2.2f * Pic(a.Coup, 0f, 0.08f, 0.5f), 0f, 0f) : Vector3.Zero)) * Tourne(Geste(m.Sorte[i], m.Cote[i], m.Rang[i], in a)) * Matrix.CreateTranslation(m.Pivot[i]);
 				pieces[i] = m.Parent[i] >= 0 ? q * pieces[m.Parent[i]] : q * tout;
 			}
 			return tout;
@@ -456,7 +523,7 @@ namespace Foueville
 
 		private static Allure DeSuivi(Suivi s, Modele m, bool vol) => new()
 		{
-			M = m, T = (float)(_temps % 3600.0), H = s.Hasard, Marche = s.Marche, Course = s.Course, Pas = s.Pas, Virage = s.Virage, Montee = s.Verticale, Tete = s.Tete, Nuque = s.Nuque, Vol = vol ? 1f : 0f,
+			M = m, T = (float)(_temps % 3600.0), H = s.Hasard, Marche = s.Marche, Course = s.Course, Pas = s.Pas, Virage = s.Virage, Montee = s.Verticale, Bal = s.Bal, Lat = s.Lat, Gel = s.Saut2, Charge = m.Lourd ? s.Charge : s.Charge * 0.6f, Tete = s.Tete, Nuque = s.Nuque, Vol = vol ? 1f : 0f,
 			Air = m.Vole || m.Flotte ? 0f : s.Air, Coup = (float)((_temps - s.Coup) / 0.75) is float c && c < 1f ? c : -1f, Touche = MathF.Max(0f, 1f - (float)(_temps - s.Touche) / 0.35f)
 		};
 
@@ -481,6 +548,66 @@ namespace Foueville
 			if (m != null && !Table.TryGetValue(m, out _) && _ou.ContainsKey(('P', type)))
 				Table.Add(m, new Lien { M = Trouver('P', type), Type = -type, Milieu = !debout, Familier = true });
 			return m;
+		}
+
+		// ---- Sentinelles : le socle reste planté, la tête suit la cible, le tir la fait reculer.
+		private delegate bool OrigPoste(object soi, Minions tous, Minion b, in MinionKind k, Projectile p, Texture2D t, int image, int haut, float taille, Vector3 ou, bool debout, Vector3 couleur, float opacite);
+		private delegate bool HookPoste(OrigPoste orig, object soi, Minions tous, Minion b, in MinionKind k, Projectile p, Texture2D t, int image, int haut, float taille, Vector3 ou, bool debout, Vector3 couleur, float opacite);
+		private static MethodInfo _dessiner;
+		private delegate MinionKind OrigDecrire(int type, int effet, Func<int, int> tir);
+
+		// Les sentinelles de l'Armée des anciens restaient en l'air là où on les lançait : elles tombent et se posent.
+		private static MinionKind Decrire(OrigDecrire orig, int type, int effet, Func<int, int> tir)
+		{
+			MinionKind k = orig(type, effet, tir);
+			if (type is 663 or 665 or 667 or (>= 677 and <= 679) or (>= 688 and <= 693)) k.Floats = false;
+			return k;
+		}
+
+
+		private static bool Poste(OrigPoste orig, object soi, Minions tous, Minion b, in MinionKind k, Projectile p, Texture2D t, int image, int haut, float taille, Vector3 ou, bool debout, Vector3 couleur, float opacite)
+		{
+			if (_dessiner == null || !Reglages.Moi.Sculptures || !_ou.ContainsKey(('P', k.Id)) || k.Family != MinionFamily.Sentry && k.Id != ProjectileID.AbigailMinion)
+				return orig(soi, tous, b, in k, p, t, image, haut, taille, ou, debout, couleur, opacite);
+			try
+			{
+				Modele m = Trouver('P', k.Id);
+				Suivi s = Suivre(-200000 - b.Serial, ou + _oeil, 6f);
+				if (s.Image != _image)
+				{
+					float dt = Math.Clamp((float)(_temps - s.Vu), 0f, 0.1f);
+					_dt = dt;
+					Vector3 vers = b.Point.LengthSquared() > 0.01f ? b.Point : b.Heading;
+					if (m.Nom == "abigail") { vers = new Vector3(b.Heading.X, 0f, b.Heading.Z); }
+					if (m.Nom == "lunaire") vers = new Vector3(-ou.X, 0f, -ou.Z); // le portail fait toujours face à celui qui le regarde
+					if (vers.LengthSquared() < 0.01f) vers = -Vector3.UnitZ;
+					Viser(s, Vector3.Normalize(vers), m.Nom is "hydre" or "houndius" or "arachne" or "lunaire" or "abigail");
+					if (s.Tirs >= 0 && b.Attacks != s.Tirs) s.Coup = _temps;
+					s.Tirs = b.Attacks;
+					s.Ou = ou + _oeil;
+					s.Neuf = false;
+					Remplir(s, m, new Lien { M = m, Milieu = !debout, Familier = true });
+					s.Image = _image;
+				}
+				s.Vu = _temps;
+				_dessiner.Invoke(soi, new object[] { s.Corps, 0, Matrix.CreateScale(1f / 16f) * Matrix.CreateRotationY(m.Nom is "hydre" or "houndius" or "arachne" or "lunaire" or "abigail" ? s.Cap : 0f) * Matrix.CreateTranslation(ou), couleur, m.Nom == "abigail" ? opacite * 0.88f : opacite });
+				return true;
+			}
+			catch (Exception e)
+			{
+				_dessiner = null;
+				Foueville.Moi.Logger.Warn("Sentinelles abandonnées : " + e);
+				return orig(soi, tous, b, in k, p, t, image, haut, taille, ou, debout, couleur, opacite);
+			}
+		}
+
+		// L'hydre tourne tout entière et ne lève que la tête ; les autres tournent la tête sur leur socle.
+		private static void Viser(Suivi s, Vector3 vers, bool entiere)
+		{
+			float cap = MathF.Atan2(-vers.X, -vers.Z), haut = MathHelper.ToDegrees(MathF.Asin(Math.Clamp(vers.Y, -1f, 1f)));
+			s.Cap = s.Neuf ? cap : s.Cap + Angle(cap - s.Cap) * (1f - MathF.Exp(-9f * _dt));
+			s.Nuque = Vers(s.Nuque, Math.Clamp(haut, -35f, entiere ? 50f : 75f), 9f);
+			s.Tete = entiere ? 0f : MathHelper.ToDegrees(s.Cap);
 		}
 
 		private static readonly FieldInfo _accessoires = typeof(EntityRenderer).GetField("_bossParts", Jeu.Tout);
