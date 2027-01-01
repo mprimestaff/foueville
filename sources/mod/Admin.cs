@@ -443,7 +443,7 @@ namespace Foueville
 
 	public class AdminJoueur : ModPlayer
 	{
-		private bool Moi => Player.whoAmI == Main.myPlayer && !Main.dedServ && Admin.Invincible;
+		private bool Moi => Player.whoAmI == Main.myPlayer && !Main.dedServ && (Admin.Invincible || Cinema.EnCours);
 		public override void FrameEffects()
 		{
 			if (Main.dedServ || Player.whoAmI != Main.myPlayer || Admin.Essai < 0 || Admin.Essai >= Garde.Tout.Length) return;

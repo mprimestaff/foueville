@@ -1,5 +1,5 @@
 {
-  "version": "2.9.3",
+  "version": "2.9.4",
   "serveur": {
     "nom": "Foueville",
     "adresse": "91.197.6.108",
@@ -12,9 +12,9 @@
       "titre": "Foueville",
       "texte": "Village, factions, guerres, carte et menus.",
       "requis": true,
-      "version": "2.9.3",
-      "url": "https://raw.githubusercontent.com/mprimestaff/foueville/715f22498aef25ab9a31805578682acf66a4a465/mods/Foueville.tmod",
-      "sha256": "dc17e71ec0752d8fec3673b5dc7bb9ef077200080d1ba820676db48c9e3ccf3e"
+      "version": "2.9.4",
+      "url": "https://raw.githubusercontent.com/mprimestaff/foueville/main/mods/Foueville.tmod",
+      "sha256": "f6f0e70da4d577c6a699b71d176420b2f7595ac1059d8dea228a60d38e949002"
     },
     {
       "nom": "TerraVoxel",
@@ -24,7 +24,7 @@
       "atelier": "3856027527",
       "version": "0.1.149",
       "sha256": "2436f5d065c0d2b0092e96ff1eb3a0c94e74ccc2198d9d884c89edf3a4303676",
-      "url": "https://raw.githubusercontent.com/mprimestaff/foueville/51bb6f9914ce8a44e676c429a7b877774b2a7582/mods/TerraVoxel.tmod"
+      "url": "https://raw.githubusercontent.com/mprimestaff/foueville/main/mods/TerraVoxel.tmod"
     },
     {
       "nom": "TerraVoxelLoD",
@@ -33,7 +33,7 @@
       "atelier": "3865455167",
       "version": "0.1",
       "sha256": "2ebf69a0a31e57e181548081b559fb4b5d81907d21361304976b36fb712b3d70",
-      "url": "https://raw.githubusercontent.com/mprimestaff/foueville/51bb6f9914ce8a44e676c429a7b877774b2a7582/mods/TerraVoxelLoD.tmod"
+      "url": "https://raw.githubusercontent.com/mprimestaff/foueville/main/mods/TerraVoxelLoD.tmod"
     },
     {
       "nom": "Terraria3DHDReshade",
@@ -42,21 +42,21 @@
       "atelier": "3864922267",
       "version": "0.12.0",
       "sha256": "77031d181a2cb4a71924fef4ac84c3544c23a961c3bda91dc8d54fc63013c2d8",
-      "url": "https://raw.githubusercontent.com/mprimestaff/foueville/51bb6f9914ce8a44e676c429a7b877774b2a7582/mods/Terraria3DHDReshade.tmod"
+      "url": "https://raw.githubusercontent.com/mprimestaff/foueville/main/mods/Terraria3DHDReshade.tmod"
     }
   ],
   "nouvelles": [
     {
-      "titre": "Armures et tenues refaites",
-      "texte": "Toutes les armures et plus de 100 tenues ont un vrai modèle 3D, et certaines brillent dans le noir."
+      "titre": "Une fontaine et une arrivée",
+      "texte": "Une grande fontaine au milieu du village, et une courte cinématique la première fois qu'on arrive. Pour la revoir : menu, Aide."
     },
     {
-      "titre": "Nouveaux boss",
-      "texte": "Les boss ont de nouveaux modèles et de nouvelles animations."
+      "titre": "Ailes, capes et accessoires refaits",
+      "texte": "Ailes qui battent, capes qui volent, boucliers, sacs, ballons, bottes, gants, colliers et masques de boss : tout est en volume."
     },
     {
-      "titre": "Des mobs plus vivants",
-      "texte": "Les mobs et les boss se déplacent mieux dans le monde en 3D."
+      "titre": "Corrigé",
+      "texte": "Armes tenues par le manche, robes sans l'ancien dessin, animations des autres joueurs, barres de vie au-dessus des monstres. Accroupi, ton pseudo se cache, et la carte ne montre plus les autres."
     }
   ],
   "launcher": {

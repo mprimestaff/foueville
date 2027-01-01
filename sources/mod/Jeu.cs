@@ -38,7 +38,7 @@ namespace Foueville
 		public static void AllerAuSpawn()
 		{
 			if (Etat.Fonde)
-				Aller(new Vector3(Etat.X + 0.5f, Etat.Sol + 1, Etat.Z - 3.5f));
+				Aller(new Vector3(Etat.X + 0.5f, Etat.Sol + 1, Etat.Z - Fontaine.Recul + 0.5f));
 			else
 			{
 				Methode(typeof(VoxelGame), "PlaceAtSpawn").Invoke(G, null);

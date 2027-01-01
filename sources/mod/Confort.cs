@@ -66,6 +66,7 @@ namespace Foueville
 
 		public override void PostUpdateInput()
 		{
+			if (!Main.dedServ && Main.HealthBarDrawSettings == 1) Main.HealthBarDrawSettings = 2; // la vie des monstres se lit au-dessus d'eux
 			if (Main.dedServ || Main.gameMenu || !Jeu.Pret || Main.drawingPlayerChat || Saisie.Ouverte || Main.LocalPlayer.dead || !PlayerInput.Triggers.JustPressed.MouseMiddle) return;
 			if (!Fenetres.Menu) { Choisir(ItemVise()); return; }
 			if (!Inventaire.Ouvert || !Main.mouseItem.IsAir) return;

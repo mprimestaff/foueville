@@ -7,6 +7,7 @@ using System.Runtime.CompilerServices;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
+using Terraria.ID;
 using Terraria.ModLoader;
 using TerraVoxel.Core;
 using TerraVoxel.Net.Game;
@@ -21,10 +22,14 @@ namespace Foueville
 	{
 		private class Suivi { public readonly Allure A = new(); public Vector3 Avant; public bool Connu; public long Quand; public int Joueur = -1; }
 		private static readonly ConditionalWeakTable<PlayerBody.Pose, Suivi> Parts = new();
+		private static PlayerBody.Pose _p; // le joueur qu'on dessine
+		private static System.Reflection.FieldInfo _noms;
+		private static bool _vole;
 		private static Allure _a; // celle du joueur qu'on dessine, le temps de le dessiner
 		private static FieldInfo _corps, _pose, _posture;
 
 		private delegate void OrigDessin(EntityRenderer r, PlayerBody.Pose p, VoxelWorld w, Vector3 oeil, Vector3 lumiere);
+		private delegate int OrigTetes(VoxelGame g, Rectangle r, float x, float z, float echelle, float taille, float a);
 		private delegate PlayerBody.Pose OrigMoi(VoxelGame g, GraphicsDevice d);
 		private delegate List<PlayerBody.Pose> OrigAutres(VoxelGame g, GraphicsDevice d, Vector3 oeil, float dt);
 		private delegate Matrix OrigPlace(PlayerPoses p, PlayerSculpt.Piece piece, int corps, int jambes);
@@ -37,14 +42,15 @@ namespace Foueville
 			_pose = typeof(PlayerBody).GetField("_pose", Jeu.Tout);
 			Protection.Brancher(typeof(EntityRenderer), "DrawSelfModel", (Action<OrigDessin, EntityRenderer, PlayerBody.Pose, VoxelWorld, Vector3, Vector3>)((orig, r, p, w, oeil, l) =>
 			{
-				_a = null;
+				(_a, _p) = (null, p);
 				if (Reglages.Moi.Animations && p != null && Parts.TryGetValue(p, out Suivi s) && s.Connu && p.Legs == LegHold.Frame && !p.RideCard && p.Seat == 0 && p.LiesToward == Vector3.Zero)
 				{
 					_a = s.A;
 					Arme(s, p);
+					_vole = s.A.Chute < 0.05f || s.Joueur is >= 0 and < 255 && Main.player[s.Joueur] is { } jo && jo.controlJump && jo.wingTime > 0f;
 				}
 				try { orig(r, p, w, oeil, l); }
-				finally { _a = null; }
+				finally { (_a, _p) = (null, null); }
 			}), typeof(PlayerBody.Pose), typeof(VoxelWorld), typeof(Vector3), typeof(Vector3));
 			Protection.Brancher(typeof(VoxelGame), "SelfPose", (Func<OrigMoi, VoxelGame, GraphicsDevice, PlayerBody.Pose>)((orig, g, d) =>
 			{
@@ -55,9 +61,11 @@ namespace Foueville
 			Protection.Brancher(typeof(VoxelGame), "NetOtherPoses", (Func<OrigAutres, VoxelGame, GraphicsDevice, Vector3, float, List<PlayerBody.Pose>>)((orig, g, d, oeil, dt) =>
 			{
 				List<PlayerBody.Pose> l = orig(g, d, oeil, dt);
-				if (l.Count > 0) Autres(g);
+				if (l.Count > 0) { Autres(g); Discrets(g); }
 				return l;
 			}), typeof(GraphicsDevice), typeof(Vector3), typeof(float));
+			// La carte et la minicarte du jeu ne montrent pas les têtes des autres.
+			Protection.Brancher(typeof(VoxelGame).Assembly.GetType("TerraVoxel.Core.MapPlayers"), "Draw", (Func<OrigTetes, VoxelGame, Rectangle, float, float, float, float, float, int>)((orig, g, r, x, z, e, t, a) => -1), typeof(VoxelGame), typeof(Rectangle), typeof(float), typeof(float), typeof(float), typeof(float), typeof(float));
 			Protection.Brancher(typeof(PlayerPoses), "Place", (Func<OrigPlace, PlayerPoses, PlayerSculpt.Piece, int, int, Matrix>)Placer, typeof(PlayerSculpt.Piece), typeof(int), typeof(int));
 			Protection.Brancher(typeof(UsePose), "Solve", (Func<OrigSolve, UseView, PlayerPoses, PlayerSculpt.ArmShape, UsePose.Placed>)Tenir, typeof(UseView), typeof(PlayerPoses), typeof(PlayerSculpt.ArmShape));
 		}
@@ -77,6 +85,15 @@ namespace Foueville
 			s.A.Avancer(dt, v, p.Facing, p.InAir, accroupi);
 		}
 
+		// Accroupi, on n'a plus de pseudo au-dessus de la tête.
+		private static void Discrets(VoxelGame g)
+		{
+			_noms ??= typeof(VoxelGame).GetField("_netNames", Jeu.Tout);
+			if (NetGlue.Client?.Others is not { } autres || _noms?.GetValue(g) is not List<(Vector3, string, Color, int, int)> noms) return;
+			foreach (var (id, s) in autres)
+				if ((s.Flags & 8) != 0 && s.Mount < 0 && id is >= 0 and < 255 && Main.player[id].name is { } nom) noms.RemoveAll(n => n.Item2 == nom);
+		}
+
 		private static void Autres(VoxelGame g)
 		{
 			if (NetGlue.Client?.Others is not { } autres || _corps?.GetValue(g) is not IDictionary tous) return;
@@ -85,7 +102,8 @@ namespace Foueville
 				_posture ??= e.Value.GetType().GetField("Body", Jeu.Tout);
 				int j = (int)e.Key;
 				if (!autres.TryGetValue(j, out var s) || _posture?.GetValue(e.Value) is not PlayerBody corps || _pose?.GetValue(corps) is not PlayerBody.Pose p) continue;
-				Suivre(p, Jeu.PosDe(j) ?? p.Feet, (s.Flags & 8) != 0 && s.Mount < 0 ? 1f : 0f, j);
+				// La position reçue du réseau avance par à-coups : on suit celle que le jeu lisse et affiche.
+				Suivre(p, p.Feet, (s.Flags & 8) != 0 && s.Mount < 0 ? 1f : 0f, j);
 			}
 		}
 
@@ -109,6 +127,7 @@ namespace Foueville
 
 		private static Matrix Placer(OrigPlace orig, PlayerPoses p, PlayerSculpt.Piece piece, int corps, int jambes)
 		{
+			if (piece.Name is "aile" or "aile en vol" or "cape" or "ballon" or "queue") return Forge.Placer(piece, _a, _vole);
 			if (_a == null) return orig(p, piece, corps, jambes);
 			float s = piece.Joint.X < 0f ? -1f : 1f;
 			switch (piece.Name)
@@ -124,16 +143,26 @@ namespace Foueville
 			}
 		}
 
+		private static void Main_(UseView u, ref UsePose.Placed r)
+		{
+			if (_p == null || !u.Item || _p.Held.Count == 0) return;
+			PlayerBody.HeldPicture h = _p.Held[0];
+			if (h.Item <= 0 || h.Texture == null || h.Texture.IsDisposed || !ContentSamples.ItemsByType.TryGetValue(h.Item, out Item o)) return;
+			bool manche = o.damage > 0 || o.pick > 0 || o.axe > 0 || o.hammer > 0 || o.fishingPole > 0;
+			Poigne.Serrer(u, ref r, Poigne.Prise(h.Item, manche, () => { var px = new Color[h.Frame.Width * h.Frame.Height]; h.Texture.GetData(0, h.Frame, px, 0, px.Length); return (px, h.Frame.Width, h.Frame.Height); }), h.LowerLeft, h.UpperLeft, h.LowerRight);
+		}
+
 		// Le bras qui tient l'objet, et l'objet avec lui.
 		private static UsePose.Placed Tenir(OrigSolve orig, UseView u, PlayerPoses p, PlayerSculpt.ArmShape bras)
 		{
-			if (_a == null) return orig(u, p, bras);
+			if (_a == null) { UsePose.Placed q = orig(u, p, bras); Main_(u, ref q); return q; }
 			int image = u.BodyFrame;
 			bool marche = image is 0 or >= 5; // les pas du jeu en 2D faisaient sauter le bras
 			if (marche && float.IsNaN(u.Front)) u.BodyFrame = 0;
 			UsePose.Placed r;
 			try { r = orig(u, p, bras); }
 			finally { u.BodyFrame = image; }
+			Main_(u, ref r);
 			Vector3 ep = bras.Shoulder;
 			void Devant(Matrix m)
 			{

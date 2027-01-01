@@ -45,6 +45,7 @@ namespace Foueville
 				orig(soi, w, oeil, diffuse);
 				if (Toupies._dessiner != null)
 					try { Golf.Peindre(w, oeil, (c, p, ou) => Toupies._dessiner.Invoke(soi, new[] { c, 0, p, Toupies._lumiere.Invoke(soi, new object[] { w, ShotMove.Yoyo, ou, diffuse, 0 }), (object)1f }));
+						Fontaine.Peindre(w, oeil, (c, p, ou) => Toupies._dessiner.Invoke(soi, new[] { c, 0, p, Toupies._lumiere.Invoke(soi, new object[] { w, ShotMove.Yoyo, ou, diffuse, 0 }), (object)1f }));
 						CerfsVolants.Peindre(w, oeil, (c, p, ou) => Toupies._dessiner.Invoke(soi, new[] { c, 0, p, Toupies._lumiere.Invoke(soi, new object[] { w, ShotMove.Yoyo, ou, diffuse, 0 }), (object)1f })); }
 					catch (Exception e) { if (!_panneJeux) Foueville.Moi.Logger.Warn("Golf ou cerf-volant : " + e); _panneJeux = true; }
 				if (_tendus.Count > 0 && Toupies._dessiner != null)
@@ -62,7 +63,7 @@ namespace Foueville
 		public override void Unload()
 		{
 			var l = _aJeter.ToArray();
-			_aJeter.Clear(); _corps.Clear(); _tendus.Clear();
+			_aJeter.Clear(); _corps.Clear(); Fontaine.Vider(); Poigne.Vider(); _tendus.Clear();
 			Main.QueueMainThreadAction(() => { foreach (IDisposable d in l) d.Dispose(); });
 		}
 

@@ -727,12 +727,7 @@ namespace Foueville
 			}
 			foreach (var (nom, ou, c) in Voyages.Local.Reperes)
 				Etiquette(sb, ou + new Vector3(0, 3, 0), nom, c);
-			// Les ennemis n'apparaissent pas : on ne montre que soi et sa faction.
-			Faction moi = Factions.Mienne;
-			if (moi != null && NetGlue.Client?.Others != null)
-				foreach (var (id, s) in NetGlue.Client.Others)
-					if (Main.player[id].active && moi.Membres.ContainsValue(Main.player[id].name))
-						Etiquette(sb, new Vector3(s.X, s.Y + 2, s.Z), Main.player[id].name, Color.White);
+			// Les autres joueurs n'apparaissent pas, même ceux de la faction.
 			Vector3 p = Jeu.Pos;
 			if (Ecran2D(p + new Vector3(0, 2, 0), out Vector2 q))
 			{

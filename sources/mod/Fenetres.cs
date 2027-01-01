@@ -16,13 +16,13 @@ namespace Foueville
 	public class Fenetres : ModSystem
 	{
 		public enum Sorte { Rien, Factions, Carte, Admin, Menu }
-		public static Sorte Ouverte { get; private set; }
+		public static Sorte Ouverte { get; internal set; }
 		private static ModKeybind _factions, _carte;
 		private static int _page;
 
 		private delegate void OrigCommandes(VoxelGame j, GraphicsDevice g, bool verrou, bool manette, TriggersSet k, out float x, out float y, out bool gauche, out bool droite);
 
-		public static bool Menu => Ouverte != Sorte.Rien || Main.playerInventory || Main.hairWindow || Main.clothesWindow || Main.npcShop > 0 || Main.npcChatText != "" && (Main.LocalPlayer.talkNPC >= 0 || Main.LocalPlayer.sign >= 0)
+		public static bool Menu => Ouverte != Sorte.Rien || Cinema.EnCours || Main.playerInventory || Main.hairWindow || Main.clothesWindow || Main.npcShop > 0 || Main.npcChatText != "" && (Main.LocalPlayer.talkNPC >= 0 || Main.LocalPlayer.sign >= 0)
 			|| Main.CreativeMenu.Enabled || Main.InGameUI?.CurrentState != null || Main.LocalPlayer.tileEntityAnchor.InUse;
 
 		public static string Pourquoi => $"fenetre={Ouverte} inv={Main.playerInventory} coiffeur={Main.hairWindow} habits={Main.clothesWindow} shop={Main.npcShop} texte={Main.npcChatText != ""} parle={Main.LocalPlayer.talkNPC} panneau={Main.LocalPlayer.sign} voyage={Main.CreativeMenu.Enabled} ui={Main.InGameUI?.CurrentState} ancre={Main.LocalPlayer.tileEntityAnchor.InUse} jeu={(bool)Jeu.Methode(typeof(VoxelGame), "IsInterfaceOpen").Invoke(null, null)} touche={Jeu.G.Cursor.FreedByKey} autres={Jeu.G.Cursor.OpenWindows}";
@@ -54,7 +54,7 @@ namespace Foueville
 			Protection.Brancher(typeof(VoxelGame), "ReadControls", Commandes, typeof(GraphicsDevice), typeof(bool), typeof(bool), typeof(TriggersSet), typeof(float).MakeByRefType(), typeof(float).MakeByRefType(), typeof(bool).MakeByRefType(), typeof(bool).MakeByRefType());
 			Protection.Brancher(typeof(VoxelGame), "Interact", (Action<OrigInteract, VoxelGame, bool, bool, bool, float, bool>)((orig, j, a, b, c, dt, e) =>
 			{
-				bool non = Ouverte != Sorte.Rien;
+				bool non = Ouverte != Sorte.Rien || Cinema.EnCours;
 				orig(j, a && !non, b && !non, c && !non, dt, e && !non);
 			}), typeof(bool), typeof(bool), typeof(bool), typeof(float), typeof(bool));
 		}

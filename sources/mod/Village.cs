@@ -136,6 +136,24 @@ namespace Foueville
 				if (TerraVoxel.Net.Game.NetGlue.Server == null)
 					try { Foueville.Moi.Logger.Info("Village : " + FonderServeur()); } catch (Exception e) { Foueville.Moi.Logger.Error("Village : " + e); }
 			}
+			if (Main.dedServ && Etat.Fonde && !_tente && !Etat.Batis.Contains(Fontaine.Etape)) // un village d'avant la fontaine
+			{
+				_tente = true;
+				if (TerraVoxel.Net.Game.NetGlue.Server == null)
+					try { Foueville.Moi.Logger.Info("Fontaine : " + FontaineServeur()); } catch (Exception e) { Foueville.Moi.Logger.Error("Fontaine : " + e); }
+			}
+			if (Main.netMode == NetmodeID.SinglePlayer && !Main.gameMenu && Etat.Fonde && !Occupe && Main.GameUpdateCount % 60 == 0 && Jeu.Pret && !Etat.Batis.Contains(Fontaine.Etape) && Charge("Départ"))
+			{
+				_travaux.Enqueue(Bassin());
+				_travaux.Enqueue(Faire(() =>
+				{
+					Etat.Batis.Add(Fontaine.Etape);
+					byte[] ou = Arrivee(Jeu.G.World);
+					typeof(VoxelGame).GetField("_spawnX", Jeu.Tout)?.SetValue(Jeu.G, BitConverter.ToInt32(ou, 0));
+					typeof(VoxelGame).GetField("_spawnZ", Jeu.Tout)?.SetValue(Jeu.G, BitConverter.ToInt32(ou, 4));
+					if (Math.Abs(Jeu.Pos.X - Etat.X) < 7 && Math.Abs(Jeu.Pos.Z - Etat.Z) < 7 && Jeu.Pos.Y < Etat.Sol + 12) Jeu.AllerAuSpawn(); // pas coincé dans la pierre
+				}));
+			}
 			Suivre();
 			if (_travaux.Count == 0 || !Jeu.Pret)
 				return;
@@ -191,6 +209,7 @@ namespace Foueville
 		// Herbes, cailloux, plantes et bois mort : la nature repoussera.
 		private static bool Sauvage(string cle) => cle == null || cle.Split(':') is not { Length: >= 2 } c || !int.TryParse(c[1], out int t) || t is 3 or 5 or 20 or 24 or 27 or 28 or 61 or 71 or 73 or 74 or 82 or 83 or 84 or 110 or 113 or 185 or 186 or 187 or 201 or 227 or 254 or 488 or 590 or 637;
 
+		public static byte[] Spawn => Coeur().Spawn;
 		public static VoxelWorld Relire(out int x, out int z) { (x, z) = (Etat.X, Etat.Z); return Ouvrir(Coeur().World, x, Etat.Sol, z); }
 
 		// Serveur dédié : le village est bâti avant l'arrivée du premier joueur, directement dans le monde enregistré.
@@ -227,15 +246,85 @@ namespace Foueville
 				for (var t = Terrain(x, z, sol); t.MoveNext();) { }
 				foreach (ObjectRef o in gardes) Foueville.Moi.Logger.Info($"Village : {o.Kind.Key} remis : {w.PlaceObject(o.Placed.Kind, o.X, o.Y, o.Z, o.Placed.Facing, o.Placed.Mount)}");
 				foreach (Maison m in Maisons.Where(m => m.Etape == "Départ")) for (var t = Batir(m); t.MoveNext();) { }
+				for (var t = Bassin(); t.MoveNext();) { }
 				w.EndEdits();
 				w.Save(true);
+				coeur.Spawn = Arrivee(la);
 				coeur.Keep(true);
 				Etat.Fonde = Etat.BossVerrouilles = true;
 				Etat.Batis.Clear();
 				if (!_rate) Etat.Batis.Add("Départ");
+				Etat.Batis.Add(Fontaine.Etape);
 			}
 			finally { Protection.Chantier = false; _serveur = null; }
 			return $"village fondé en {x},{sol},{z} en {chrono.Elapsed.TotalSeconds:0.0} s{(_rate ? ", une maison a raté" : "")}";
+		}
+
+		// Les joueurs arrivent devant la fontaine.
+		private static byte[] Arrivee(VoxelWorld w)
+		{
+			var o = new byte[8];
+			BitConverter.TryWriteBytes(o.AsSpan(0, 4), Etat.X);
+			BitConverter.TryWriteBytes(o.AsSpan(4, 4), Etat.Z - Fontaine.Recul);
+			try { w.Store?.WriteBlob("spawn", o); } catch (Exception e) { Foueville.Moi.Logger.Warn("Arrivée : " + e.Message); }
+			return o;
+		}
+
+		private static string FontaineServeur()
+		{
+			var coeur = Coeur();
+			VoxelWorld la = coeur?.World;
+			if (la?.Store == null) return "monde non enregistré";
+			VoxelWorld w = Ouvrir(la, Etat.X, Etat.Sol, Etat.Z);
+			if (w == null) return "terrain trop long à charger";
+			_serveur = w;
+			Protection.Chantier = true;
+			try
+			{
+				w.BeginEdits();
+				for (var t = Bassin(); t.MoveNext();) { }
+				w.EndEdits();
+				w.Save(true);
+				coeur.Spawn = Arrivee(la);
+				coeur.Keep(true);
+				Etat.Batis.Add(Fontaine.Etape);
+			}
+			finally { Protection.Chantier = false; _serveur = null; }
+			return $"construite en {Etat.X},{Etat.Sol},{Etat.Z}";
+		}
+
+		private static IEnumerator<bool> Bassin()
+		{
+			VoxelWorld w = Terrain3D;
+			byte B(int o, byte sinon) { byte b = Bloc(o); return b == 0 ? sinon : b; }
+			byte brique = B(ItemID.GrayBrick, BlockId.Stone), dalle = B(ItemID.StoneSlab, brique), marbre = B(ItemID.MarbleBlock, dalle), or = B(ItemID.GoldBrick, marbre), fond = B(ItemID.BlueBrick, brique);
+			for (int dx = -6; dx <= 6; dx++)
+			{
+				for (int dz = -6; dz <= 6; dz++)
+				{
+					int x = Etat.X + dx, z = Etat.Z + dz;
+					for (int h = 14; h > 0; h--)
+					{
+						w.RemoveObjectAt(x, Etat.Sol + h, z, out _);
+						if (w.GetBlock(x, Etat.Sol + h, z) != 0) { w.SetLiquid(x, Etat.Sol + h, z, 0, 0); w.SetBlock(x, Etat.Sol + h, z, 0); }
+					}
+				}
+				yield return true;
+			}
+			for (int tour = 0; tour < 2; tour++) // la pierre d'abord, l'eau quand tout est fermé
+				for (int dx = -6; dx <= 6; dx++)
+				{
+					for (int dz = -6; dz <= 6; dz++)
+						for (int h = 0; h <= 9; h++)
+						{
+							int x = Etat.X + dx, y = Etat.Sol + h, z = Etat.Z + dz;
+							Fontaine.Bloc b = Fontaine.Plan(dx, dz, h);
+							if (h == 0 && b != Fontaine.Bloc.Fond || b == Fontaine.Bloc.Vide) continue;
+							if (b == Fontaine.Bloc.Eau) { if (tour == 1) w.SetLiquid(x, y, z, BlockId.Water, LiquidCell.Full); }
+							else if (tour == 0) w.SetBlock(x, y, z, b switch { Fontaine.Bloc.Marbre => marbre, Fontaine.Bloc.Or => or, Fontaine.Bloc.Fond => fond, _ => dalle });
+						}
+					yield return true;
+				}
 		}
 
 		public static void Fonder()

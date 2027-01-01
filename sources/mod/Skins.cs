@@ -77,7 +77,11 @@ namespace Foueville
 			{
 				f.Notre?.Dispose();
 				(f.Source, f.Skin) = (d, s);
-				f.Notre = Construire(d, s, j.head > 0 && !ArmorIDs.Head.Sets.DrawFullHair[j.head], j.body > 0, j.legs > 0 || j.wearsRobe, j.head, j.body, j.legs);
+				PlayerLook tenue = null;
+				try { tenue = PlayerModelLive.LookOf(j); } catch { } // ses accessoires
+				PlayerModelLive.Drawn Faire(PlayerLook l) => Construire(d, s, j.head > 0 && !ArmorIDs.Head.Sets.DrawFullHair[j.head], j.body > 0, j.legs > 0 || j.wearsRobe, j.head, j.body, j.legs, l);
+				try { f.Notre = Faire(tenue); }
+				catch (Exception e) { Foueville.Moi.Logger.Warn("Accessoires laissés de côté : " + e); f.Notre = Faire(null); }
 			}
 			return f.Notre ?? d;
 		}
@@ -107,7 +111,8 @@ namespace Foueville
 			Protection.Brancher(typeof(PlayerLayers), "Lay", (Func<OrigLay, PlayerLook, IPlayerPictures, int, int, PlayerLayers.Canvases>)((orig, l, p, a, b) =>
 			{
 				bool t = l.SkinColor == Temoin && l.PantsColor == Temoin;
-				PlayerLayers.Canvases c = orig(t ? l : Forge.Deshabiller(l), t ? new SansYeux { De = p } : p, a, b);
+				PlayerLook nu = Forge.Depouiller(l);
+				PlayerLayers.Canvases c = orig(t ? nu : Forge.Deshabiller(nu), t ? new SansYeux { De = p } : p, a, b);
 				if (t && c != null) Marques.AddOrUpdate(c, c);
 				if (c != null) Tenues.AddOrUpdate(c, l);
 				return c;
@@ -115,7 +120,7 @@ namespace Foueville
 			Protection.Brancher(typeof(PlayerSculpt), "Build", (Func<OrigBuild, PlayerLayers.Canvases, PlayerSculpt.Model>)((orig, c) =>
 			{
 				PlayerSculpt.Model m = orig(c);
-				try { if (Tenues.TryGetValue(c, out PlayerLook l)) { if (!Marques.TryGetValue(c, out _)) { Armures.Embellir(m, Forge.Trouver(0, l.Head) != null ? 0 : l.Head, Forge.Trouver(1, l.Body) != null ? 0 : l.Body, Forge.Trouver(2, l.Legs) != null ? 0 : l.Legs, l.SkinColor, l.HairColor); Forge.Poser(m, l.Head, l.Body, l.Legs); } } }
+				try { if (Tenues.TryGetValue(c, out PlayerLook l)) { if (!Marques.TryGetValue(c, out _)) { Armures.Embellir(m, Forge.Trouver(0, l.Head) != null ? 0 : l.Head, Forge.Trouver(1, l.Body) != null ? 0 : l.Body, Forge.Trouver(2, l.Legs) != null ? 0 : l.Legs, l.SkinColor, l.HairColor); Forge.Poser(m, l.Head, l.Body, l.Legs, l); } } }
 				catch (Exception e) { Foueville.Moi.Logger.Warn("Armure laissée simple : " + e); }
 				if (Marques.TryGetValue(c, out _)) Retirer(m);
 				return m;
@@ -264,12 +269,12 @@ namespace Foueville
 
 		private static readonly HashSet<string> Remplacees = new() { "head", "chest", "near arm", "far arm", "near leg", "far leg", "vide" };
 
-		private static PlayerModelLive.Drawn Construire(PlayerModelLive.Drawn d, Skin s, bool casque, bool plastron, bool jambieres, int tete = 0, int corps = 0, int jambes = 0)
+		private static PlayerModelLive.Drawn Construire(PlayerModelLive.Drawn d, Skin s, bool casque, bool plastron, bool jambieres, int tete = 0, int corps = 0, int jambes = 0, PlayerLook look = null)
 		{
 			Texture2D c = d.Colours, c0 = c;
 			if (c == null || c.IsDisposed)
 				return null;
-			Forge.Piece[] portees = { Forge.Trouver(0, tete), Forge.Trouver(1, corps), Forge.Trouver(2, jambes) };
+			Forge.Piece[] portees = Forge.Portees(tete, corps, jambes, look);
 			var (fl, fh) = Forge.Empiler(portees);
 			int l = Math.Max(Math.Max(c.Width, Cote), fl), h = c.Height + Cote + fh;
 			casque &= d.Pieces.FirstOrDefault(p => p.Name == "head") is { Quads: > 60 }; // oreilles et petits bijoux : la tête reste entière
@@ -346,12 +351,17 @@ namespace Foueville
 				Armure(nom);
 				if (Forge.Pour(nom) is { quoi: >= 0 } dessous && portees[dessous.quoi] is { Leger: false })
 					for (int i = debut * 4; i < m.V.Count; i++) { var w = m.V[i]; w.Position = Forge.Serrer(portees[dessous.quoi], w.Position, dessous.quoi, nom == "chest", joint.X * sens); m.V[i] = w; }
-				if (Forge.Pour(nom) is { quoi: >= 0 } sculpte) Forge.Ajouter(m.V, portees[sculpte.quoi], bas[sculpte.quoi], l, h, sens, sculpte.morceaux);
+				bool brille = false;
+				if (Forge.Pour(nom) is { quoi: >= 0 } sculpte)
+				{
+					Forge.Ajouter(m.V, portees[sculpte.quoi], bas[sculpte.quoi], l, h, sens, sculpte.morceaux);
+					for (int i = 3; i < portees.Length; i++) { int avant = m.V.Count; Forge.Ajouter(m.V, portees[i], bas[i], l, h, sens, sculpte.morceaux); brille |= m.V.Count > avant && portees[i].Lueur != null; }
+				}
 				Vector3 min = new(9999f), max = new(-9999f);
 				for (int i = debut * 4; i < m.V.Count; i++)
 					(min, max) = (Vector3.Min(min, m.V[i].Position), Vector3.Max(max, m.V[i].Position));
 				Vector3 V(Vector3 q) => new(q.X * sens, q.Y, q.Z);
-				return new PlayerSculpt.Piece { Name = nom.StartsWith("cuisse ") ? nom[7..] : nom, First = debut, Quads = m.N - debut, Cubes = m.N - debut, Min = min, Max = max, Joint = V(joint), End = V(bout), Glows = Forge.Pour(nom) is { quoi: >= 0 } eclat && portees[eclat.quoi]?.Lueur != null };
+				return new PlayerSculpt.Piece { Name = nom.StartsWith("cuisse ") ? nom[7..] : nom, First = debut, Quads = m.N - debut, Cubes = m.N - debut, Min = min, Max = max, Joint = V(joint), End = V(bout), Glows = brille || Forge.Pour(nom) is { quoi: >= 0 } eclat && portees[eclat.quoi]?.Lueur != null };
 			}
 			// Mesures du personnage de Terraria : 44 de haut, grosse tête, bras fins, petites jambes.
 			Vector3 epauleD = new(bx + bl / 2f, 25, 0), epauleG = new(-bx - bl / 2f, 25, 0), bas1 = new(0, -13, 0), coude = new(0, -6, 0);
@@ -376,7 +386,7 @@ namespace Foueville
 			// Ailes, capes et accessoires : on garde ceux du jeu.
 			foreach (PlayerSculpt.Piece p in d.Pieces)
 			{
-				if (Remplacees.Contains(p.Name) || p.Quads == 0)
+				if (Remplacees.Contains(p.Name) || p.Quads == 0 || p.Name == "skirt" && portees[2] != null || p.Name == "hung" && (portees[1] ?? portees[2]) != null)
 					continue;
 				int debut = m.N;
 				for (int i = p.First * 4; i < (p.First + p.Quads) * 4; i++)
@@ -387,7 +397,8 @@ namespace Foueville
 				}
 				pieces.Add(new PlayerSculpt.Piece { Name = p.Name, First = debut, Quads = p.Quads, Cubes = p.Cubes, Min = p.Min, Max = p.Max, Glows = p.Glows, Joint = p.Joint, End = p.End });
 			}
-			if (d.Thighs?.FirstOrDefault(p => p.Name == "skirt") is { Quads: > 0 } robe)
+			Forge.Detacher(m.V, pieces, portees, bas, l, h, sens, look?.WingsHidden ?? false);
+			if (d.Thighs?.FirstOrDefault(p => p.Name == "skirt") is { Quads: > 0 } robe && portees[2] == null)
 			{
 				int debut = m.N;
 				for (int i = robe.First * 4; i < (robe.First + robe.Quads) * 4; i++)
