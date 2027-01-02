@@ -13,7 +13,7 @@
       "texte": "Village, factions, guerres, carte et menus.",
       "requis": true,
       "version": "3.1",
-      "url": "https://raw.githubusercontent.com/mprimestaff/foueville/main/mods/Foueville.tmod",
+      "url": "https://raw.githubusercontent.com/mprimestaff/foueville/5bb751c4465e6be26bae13dfb6c842375eee7278/mods/Foueville.tmod",
       "sha256": "9c07d9fbdc2281e5f99483de7ccda5671ba087d28193247461e41647ad2d8177"
     },
     {
@@ -24,7 +24,7 @@
       "atelier": "3856027527",
       "version": "0.1.149",
       "sha256": "2436f5d065c0d2b0092e96ff1eb3a0c94e74ccc2198d9d884c89edf3a4303676",
-      "url": "https://raw.githubusercontent.com/mprimestaff/foueville/main/mods/TerraVoxel.tmod"
+      "url": "https://raw.githubusercontent.com/mprimestaff/foueville/51bb6f9914ce8a44e676c429a7b877774b2a7582/mods/TerraVoxel.tmod"
     },
     {
       "nom": "TerraVoxelLoD",
@@ -33,7 +33,7 @@
       "atelier": "3865455167",
       "version": "0.1",
       "sha256": "2ebf69a0a31e57e181548081b559fb4b5d81907d21361304976b36fb712b3d70",
-      "url": "https://raw.githubusercontent.com/mprimestaff/foueville/main/mods/TerraVoxelLoD.tmod"
+      "url": "https://raw.githubusercontent.com/mprimestaff/foueville/51bb6f9914ce8a44e676c429a7b877774b2a7582/mods/TerraVoxelLoD.tmod"
     },
     {
       "nom": "Terraria3DHDReshade",
@@ -42,7 +42,7 @@
       "atelier": "3864922267",
       "version": "0.12.0",
       "sha256": "77031d181a2cb4a71924fef4ac84c3544c23a961c3bda91dc8d54fc63013c2d8",
-      "url": "https://raw.githubusercontent.com/mprimestaff/foueville/main/mods/Terraria3DHDReshade.tmod"
+      "url": "https://raw.githubusercontent.com/mprimestaff/foueville/51bb6f9914ce8a44e676c429a7b877774b2a7582/mods/Terraria3DHDReshade.tmod"
     }
   ],
   "nouvelles": [
