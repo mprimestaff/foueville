@@ -1,13 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework><OutputType>WinExe</OutputType><AssemblyName>MiniCorpLauncher</AssemblyName>
-    <Version>1.3.2</Version><ApplicationIcon>minicorp.ico</ApplicationIcon><Product>MiniCorp Launcher</Product><AssemblyTitle>MiniCorp Launcher</AssemblyTitle><Company>MiniCorp</Company><DebugType>none</DebugType><ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>1.4.0</Version><ApplicationIcon>minicorp.ico</ApplicationIcon><Product>MiniCorp Launcher</Product><AssemblyTitle>MiniCorp Launcher</AssemblyTitle><Company>MiniCorp</Company><DebugType>none</DebugType><ApplicationManifest>app.manifest</ApplicationManifest>
     <InvariantGlobalization>true</InvariantGlobalization><SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
     <PublishSingleFile>true</PublishSingleFile><SelfContained>true</SelfContained><EnableCompressionInSingleFile>true</EnableCompressionInSingleFile><IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems><AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Noyau.cs;Fenetre.cs;Intro.cs;Program.cs" />
+    <Compile Include="Noyau.cs;Fenetre.cs;Intro.cs;Trailer.cs;Program.cs" />
     <PackageReference Include="Avalonia.Desktop" Version="11.2.3" /><PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.3" />
     <AvaloniaResource Include="res/*.ttf" />
     <EmbeddedResource Include="res/*.json;res/*.txt;res/*.png;res/*.pcm;res/*.tmod" LogicalName="%(Filename)%(Extension)" />

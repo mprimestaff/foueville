@@ -60,9 +60,9 @@
     }
   ],
   "launcher": {
-    "version": "1.3.2",
-    "url": "https://raw.githubusercontent.com/mprimestaff/foueville/d54561537673e7b7f2f98da19c309e26f69152f9/MiniCorpLauncher.exe",
-    "sha256": "6df5d4c6cd0265b180aa894d04772f31f56239998086a9bb99e269a16dbd235b"
+    "version": "1.4.0",
+    "url": "https://raw.githubusercontent.com/mprimestaff/foueville/main/MiniCorpLauncher.exe",
+    "sha256": "37ba9218e1ff1bdc380b65ddedeeec872982224b4f1350d8c63a83d41879a45e"
   },
   "trailer": {
     "version": "1",

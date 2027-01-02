@@ -1,5 +1,5 @@
 {
-  "version": "2.9.4",
+  "version": "3.0",
   "serveur": {
     "nom": "Foueville",
     "adresse": "91.197.6.108",
@@ -12,9 +12,9 @@
       "titre": "Foueville",
       "texte": "Village, factions, guerres, carte et menus.",
       "requis": true,
-      "version": "2.9.4",
-      "url": "https://raw.githubusercontent.com/mprimestaff/foueville/d8bc04bfa2683189016c3ae17781dd14f2d43436/mods/Foueville.tmod",
-      "sha256": "f6f0e70da4d577c6a699b71d176420b2f7595ac1059d8dea228a60d38e949002"
+      "version": "3.0",
+      "url": "https://raw.githubusercontent.com/mprimestaff/foueville/3aa47aefdd8714e90101ef8b37a0d4e2d13937dc/mods/Foueville.tmod",
+      "sha256": "06fb20bf788e862f374666065ed00b56fd2c4743a60d0187a5852b344c37bdc8"
     },
     {
       "nom": "TerraVoxel",
@@ -47,21 +47,26 @@
   ],
   "nouvelles": [
     {
-      "titre": "Une fontaine et une arrivée",
-      "texte": "Une grande fontaine au milieu du village, et une courte cinématique la première fois qu'on arrive. Pour la revoir : menu, Aide."
+      "titre": "Le Grand Patron",
+      "texte": "Un boss rien qu'à nous, après le Seigneur de la Lune. Il parle, il nous repasse en 2D et il casse l'écran. Sa tour MiniCorp apparaît dans le ciel."
     },
     {
-      "titre": "Ailes, capes et accessoires refaits",
-      "texte": "Ailes qui battent, capes qui volent, boucliers, sacs, ballons, bottes, gants, colliers et masques de boss : tout est en volume."
+      "titre": "Missions et boutique",
+      "texte": "Le Patron donne du travail, payé en MiniCoins à dépenser chez lui. Son colis surprise suit l'avancée du monde."
     },
     {
-      "titre": "Corrigé",
-      "texte": "Armes tenues par le manche, robes sans l'ancien dessin, animations des autres joueurs, barres de vie au-dessus des monstres. Accroupi, ton pseudo se cache, et la carte ne montre plus les autres."
+      "titre": "Failles en 2D",
+      "texte": "Des morceaux de Terraria en 2D s'ouvrent dans le monde, avec un coffre au bout. Et ses stagiaires attaquent le village."
     }
   ],
   "launcher": {
-    "version": "1.3.1",
-    "url": "https://raw.githubusercontent.com/mprimestaff/foueville/e9338655d805384a6754a35daceaf127b5ff59da/MiniCorpLauncher.exe",
-    "sha256": "363a58e05b739b4732e7c7e9dce8158bfc772e437604d2bf6c4bbfa980fef24d"
+    "version": "1.3.2",
+    "url": "https://raw.githubusercontent.com/mprimestaff/foueville/d54561537673e7b7f2f98da19c309e26f69152f9/MiniCorpLauncher.exe",
+    "sha256": "6df5d4c6cd0265b180aa894d04772f31f56239998086a9bb99e269a16dbd235b"
+  },
+  "trailer": {
+    "version": "1",
+    "url": "https://raw.githubusercontent.com/mprimestaff/foueville/3aa47aefdd8714e90101ef8b37a0d4e2d13937dc/trailer.mp4",
+    "sha256": "9cd13c7d58c23bc6772859812611a8e36368258f4c999b339991274245e1177d"
   }
 }

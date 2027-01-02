@@ -26,9 +26,9 @@ namespace FouevilleLauncher
 	public class Liste
 	{
 		public string version { get; set; } = ""; public string jeu { get; set; } = "";
-		public MajInfo launcher { get; set; } = new(); public Serveur serveur { get; set; } = new(); public List<ModInfo> mods { get; set; } = new(); public List<Nouvelle> nouvelles { get; set; } = new();
+		public MajInfo launcher { get; set; } = new(); public MajInfo trailer { get; set; } = new(); public Serveur serveur { get; set; } = new(); public List<ModInfo> mods { get; set; } = new(); public List<Nouvelle> nouvelles { get; set; } = new();
 	}
-	public class Options { public string derniereMaj { get; set; } = ""; public bool intro { get; set; } = true; public bool sonIntro { get; set; } = true; public string depot { get; set; } = ""; public string tmodloader { get; set; } = ""; public string pseudo { get; set; } = ""; public List<string> coupes { get; set; } = new(); }
+	public class Options { public string derniereMaj { get; set; } = ""; public bool trailerVu { get; set; } public bool intro { get; set; } = true; public bool sonIntro { get; set; } = true; public string depot { get; set; } = ""; public string tmodloader { get; set; } = ""; public string pseudo { get; set; } = ""; public List<string> coupes { get; set; } = new(); }
 
 	// Tout ce que fait le launcher, sans l'affichage : il range Foueville dans son propre dossier et ne touche pas au Terraria normal.
 	public class Noyau
@@ -204,6 +204,29 @@ namespace FouevilleLauncher
 				if (OuEst(m) is { } la && Path.GetFullPath(Path.GetDirectoryName(la)) != Path.GetFullPath(Mods)) File.Copy(la, Path.Combine(Mods, m.nom + ".tmod"), true);
 			var actifs = Liste.mods.Where(m => Actif(m) && OuEst(m) != null).Select(m => m.nom).ToList();
 			File.WriteAllText(Path.Combine(Mods, "enabled.json"), JsonSerializer.Serialize(actifs));
+		}
+
+		// ---- Le trailer, montré une fois avant la première partie ----
+
+		public string FichierTrailer => Path.Combine(Instance, "trailer.mp4");
+		public bool TrailerPret { get; private set; }
+		private Task _trailer;
+		public Task ChercherTrailer() => _trailer == null || _trailer.IsCompleted && !TrailerPret ? _trailer = Trailer() : _trailer;
+		private async Task Trailer()
+		{
+			string sha = Liste.trailer.sha256.ToLowerInvariant();
+			if (TrailerPret || sha == "" || !Uri.TryCreate(Liste.trailer.url, UriKind.Absolute, out Uri u) || u.Scheme != "https") return;
+			try
+			{
+				bool Bonne(string f) { using var s = File.OpenRead(f); return Convert.ToHexString(SHA256.HashData(s)).ToLowerInvariant() == sha; }
+				if (File.Exists(FichierTrailer) && await Task.Run(() => Bonne(FichierTrailer))) { TrailerPret = true; return; }
+				string t = FichierTrailer + ".tmp";
+				await using (var f = File.Create(t)) await Telecharger(u, f, _ => { });
+				if (!await Task.Run(() => Bonne(t))) { File.Delete(t); Noter("trailer : mauvaise empreinte"); return; }
+				File.Move(t, FichierTrailer, true);
+				TrailerPret = true;
+			}
+			catch (Exception e) { Noter("trailer : " + e.Message); }
 		}
 
 		// Le délai porte sur chaque morceau, pas sur le total : une connexion lente finit quand même.

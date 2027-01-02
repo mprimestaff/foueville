@@ -36,6 +36,9 @@ namespace FouevilleLauncher
 		private readonly TextBlock _majTexte = T("", 13, Texte);
 		private readonly BarreBlocs _majBarre = new(.53) { HorizontalAlignment = HorizontalAlignment.Left };
 		private bool _aJoue, _seMetAJour;
+		private Trailer _trailer;
+		private Panel _ecran;
+		private TextBlock _trailerTexte;
 		private bool _occupe, _charge;
 		private string _defaut = "";
 		private bool? _serveurVu;
@@ -84,8 +87,8 @@ namespace FouevilleLauncher
 			DragDrop.SetAllowDrop(this, true);
 			AddHandler(DragDrop.DropEvent, (_, e) => { if (e.Data.GetFiles()?.FirstOrDefault()?.TryGetLocalPath() is { } f) Deposer(f); });
 			Aller("Jouer");
-			Opened += async (_, _) => { if (N.Options.intro && !Environment.GetCommandLineArgs().Contains("--maj")) JouerIntro(); _ = Noyau.Balayer(Environment.ProcessPath); try { await Actualiser(); } finally { _charge = true; } await MajLauncher(); };
-			AddHandler(KeyDownEvent, (_, e) => { if (_intro != null) { e.Handled = true; _intro.Fermer(true); } }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+			Opened += async (_, _) => { if (N.Options.intro && !Environment.GetCommandLineArgs().Contains("--maj")) JouerIntro(); _ = Noyau.Balayer(Environment.ProcessPath); try { await Actualiser(); } finally { _charge = true; } if (!N.Options.trailerVu) _ = N.ChercherTrailer(); await MajLauncher(); };
+			AddHandler(KeyDownEvent, (_, e) => { if (_intro != null) { e.Handled = true; _intro.Fermer(true); } else if (_trailer != null) { e.Handled = true; if (e.Key == Key.Escape) _trailer.Arreter(); } }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
 			Closing += (_, e) =>
 			{
 				if (_serveur is { HasExited: false }) { e.Cancel = true; Aller("Héberger"); Dire("Arrête d'abord le serveur, sinon le monde ne sera pas enregistré."); }
@@ -100,6 +103,50 @@ namespace FouevilleLauncher
 			_intro.PointerPressed += (_, e) => { e.Handled = true; _intro?.Fermer(true); };
 			_intro.Finie += () => { _tout.Children.Remove(_intro); _intro = null; };
 			_tout.Children.Add(_intro);
+		}
+
+		// Le trailer prend toute la fenêtre. Dessous, une ligne dit où en est la préparation du jeu, et un bouton le passe.
+		private Task JouerTrailer()
+		{
+			var fin = new TaskCompletionSource();
+			_trailer = new Trailer(N.FichierTrailer);
+			_trailerTexte = T(_etat.Text, 14, Pale);
+			_trailerTexte.Margin = new Thickness(20, 0, 20, 0);
+			var bas = new DockPanel { Height = 54, Background = Nuit };
+			Button passer = Petit("Passer", Panneau, () => _trailer?.Arreter());
+			passer.Margin = new Thickness(0, 0, 16, 0);
+			passer.VerticalAlignment = VerticalAlignment.Center;
+			passer.Focusable = false;
+			DockPanel.SetDock(passer, Dock.Right);
+			bas.Children.Add(passer);
+			bas.Children.Add(_trailerTexte);
+			var g = new DockPanel { Background = Nuit };
+			DockPanel.SetDock(bas, Dock.Bottom);
+			g.Children.Add(bas);
+			g.Children.Add(_trailer);
+			_ecran = new Panel { Background = Nuit };
+			_ecran.Children.Add(g);
+			_trailer.Vue += () => { if (!N.Options.trailerVu) { N.Options.trailerVu = true; N.Garder(); } };
+			_trailer.Finie += () => { _tout.Children.Remove(_ecran); (_trailer, _ecran, _trailerTexte) = (null, null, null); fin.TrySetResult(); };
+			try { _tout.Children.Add(_ecran); }
+			catch (Exception e) // pas de vidéo possible ici : on joue quand même
+			{
+				Noyau.Noter("trailer : " + e);
+				try { _tout.Children.Remove(_ecran); } catch (Exception) { }
+				(_trailer, _ecran, _trailerTexte) = (null, null, null);
+				fin.TrySetResult();
+			}
+			return fin.Task;
+		}
+
+		private async void RevoirTrailer()
+		{
+			if (_trailer != null || _occupe) return;
+			if (!N.TrailerPret) { Dire("Téléchargement du trailer..."); await N.ChercherTrailer(); }
+			if (_trailer != null || _occupe) return;
+			if (!N.TrailerPret) { Dire("Le trailer n'est pas disponible pour l'instant."); return; }
+			_etat.Text = "";
+			await JouerTrailer();
 		}
 
 		// Le launcher se remplace tout seul. Il ne redémarre que si le joueur n'est pas en train de s'en servir pour jouer.
@@ -140,7 +187,7 @@ namespace FouevilleLauncher
 			Aller(_ou);
 		}
 
-		private void Dire(string t) => Dispatcher.UIThread.Post(() => _etat.Text = t);
+		private void Dire(string t) => Dispatcher.UIThread.Post(() => { _etat.Text = t; if (_trailerTexte != null) _trailerTexte.Text = t; });
 
 		public void Aller(string ou)
 		{
@@ -332,6 +379,7 @@ namespace FouevilleLauncher
 			s.Children.Add(Champ("Touches façon Minecraft", Petit("Remettre par défaut", Panneau, () => { N.RemettreTouches(); Dire("Touches remises. Relance le jeu pour les utiliser."); })));
 			CheckBox Case(string nom, bool v, Action<bool> f) { var c = new CheckBox { Content = nom, IsChecked = v, FontFamily = Corps }; c.IsCheckedChanged += (_, _) => { f(c.IsChecked == true); N.Garder(); }; return c; }
 			s.Children.Add(Champ("Intro MiniCorp", new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, Children = { Case("Au démarrage", N.Options.intro, v => N.Options.intro = v), Case("Avec le son", N.Options.sonIntro, v => N.Options.sonIntro = v), Petit("Revoir", Panneau, JouerIntro) } }));
+			if (OperatingSystem.IsWindows()) s.Children.Add(Champ("Trailer de Foueville", Petit("Revoir", Panneau, RevoirTrailer)));
 			s.Children.Add(Champ("Mondes et personnages", Petit("Ouvrir le dossier", Panneau, () => Ouvrir(N.Instance))));
 			s.Children.Add(_etat);
 			return s;
@@ -353,7 +401,24 @@ namespace FouevilleLauncher
 				Aller("Jouer");
 				// Le launcher a pu rester ouvert des heures : on relit la liste avant chaque partie.
 				try { await N.Chercher(); } catch (Exception) { }
-				await N.Preparer(Dire);
+				// La première fois, le trailer passe pendant que les mods se préparent derrière.
+				bool premiere = !N.Options.trailerVu && OperatingSystem.IsWindows();
+				Task video = premiere ? N.ChercherTrailer() : Task.CompletedTask;
+				Task mods = N.Preparer(Dire);
+				if (premiere)
+				{
+					await Task.WhenAny(video, Task.WhenAll(mods, Task.Delay(20000)));
+					if (N.TrailerPret && !mods.IsFaulted)
+					{
+						Task film = JouerTrailer();
+						if (await Task.WhenAny(film, mods) == mods)
+						{
+							if (mods.IsFaulted) _trailer?.Arreter(); else Dire("Foueville est prêt. Le jeu démarre après la vidéo.");
+							await film;
+						}
+					}
+				}
+				await mods;
 				_aJoue = true;
 				ProcessStartInfo c = N.Commande(serveur);
 				N.Demander(serveur);
@@ -362,7 +427,7 @@ namespace FouevilleLauncher
 				await Task.Delay(9000);
 				WindowState = WindowState.Minimized;
 			}
-			catch (Exception e) { Dire(e.Message); }
+			catch (Exception e) { Noyau.Noter("jouer : " + e); Dire(e.Message); }
 			finally { _occupe = false; if (_ou == "Jouer") Aller("Jouer"); }
 		}
 
