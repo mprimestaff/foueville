@@ -37,6 +37,7 @@ namespace Foueville
 				case 22: CombatDuPatron.Recevoir(r); break;
 				case 21: SecondeMain.Recevoir(r, de); break;
 				case 9: Skins.Recevoir(r, de); break;
+				case 25: Persos.Recevoir(r, de); break;
 			}
 		}
 	}

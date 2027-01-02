@@ -23,7 +23,7 @@ namespace Foueville
 	// Menu admin (F4 ou /admin). Le jeu de l'admin demande, le serveur vérifie ses droits et exécute.
 	public class Admin : ModSystem
 	{
-		public enum Acte : byte { Venir, Soigner, Geler, Muet, Droits, Expulser, Bannir, Heure, Pluie, Sauver, Annonce, Boss, Nettoyer, Rachat, Faille }
+		public enum Acte : byte { Venir, Soigner, Geler, Muet, Droits, Expulser, Bannir, Heure, Pluie, Sauver, Annonce, Boss, Nettoyer, Rachat, Faille, Perso }
 		private enum Onglet { Joueurs, Monde, Boss, Objets, Tenues, Moi }
 
 		public static bool Batir, Invincible;
@@ -138,6 +138,7 @@ namespace Foueville
 				case Acte.Boss: Dire(Appeler(qui, nombre) ? "Le boss arrive !" : "Il ne peut pas apparaître ici ou maintenant.", Etat.EventOuvert); break;
 				case Acte.Rachat: { string non = global::Foueville.Rachat.Lancer(); if (non != null) Dire(non, false); break; }
 				case Acte.Faille: Failles.Ouvrir(qui); break;
+				case Acte.Perso: Dire(Persos.Accepter(texte)); break;
 				case Acte.Nettoyer: if (Main.netMode == NetmodeID.Server) Menage.Prevoir(20); else Dire("Le nettoyage ne sert que sur un serveur."); break;
 				case Acte.Annonce: if (texte.Trim() != "") Factions.Dire(-1, texte.Trim(), Jeu.Or, true); break;
 			}
@@ -268,6 +269,14 @@ namespace Foueville
 			}
 			Player c = Main.player[_choisi];
 			int dx = z.X + lg + 24, w = (z.Right - dx - 10) / 2, dy = z.Y;
+			// Un perso refusé parce qu'il a joué ailleurs : un admin peut le laisser revenir.
+			if (Persos.Bloques.Count > 0)
+			{
+				var (nom, minutes) = Persos.Bloques[0];
+				string t = $"{nom} est bloqué : {minutes} min de jeu ailleurs" + (Persos.Bloques.Count > 1 ? $" (et {Persos.Bloques.Count - 1} autre{(Persos.Bloques.Count > 2 ? "s" : "")})" : "");
+				Dessin.Texte(sb, t, dx, z.Bottom - 74, Jeu.Rouge, Math.Min(0.95f, (z.Right - dx) / Math.Max(1f, Dessin.Large(t))));
+				if (B(sb, dx, z.Bottom - 42, z.Right - dx, "Accepter son perso", Vert)) Demander(Acte.Perso, texte: nom);
+			}
 			Dessin.Texte(sb, c.name, dx, dy, Jeu.Or, 1.1f);
 			var pos = Jeu.PosDe(_choisi);
 			if (pos is { } o) { var (bx, by, bz) = Jeu.Bloc(o); Dessin.Texte(sb, $"{bx}  {by}  {bz}", z.Right, dy + 2, Pale, 0.9f, 1f); }

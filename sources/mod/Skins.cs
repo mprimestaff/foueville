@@ -664,7 +664,7 @@ namespace Foueville
 				Skins.Envoyer(Player.whoAmI);
 		}
 
-		public override void PlayerDisconnect() => Skins.Partir(Player.whoAmI);
+		public override void PlayerDisconnect() { Skins.Partir(Player.whoAmI); Persos.Partir(Player.whoAmI); }
 	}
 
 	public class CmdSkin : ModCommand

@@ -153,7 +153,7 @@ namespace Foueville
 				{
 					using JsonDocument d = JsonDocument.Parse(File.ReadAllText(liste));
 					if (d.RootElement.TryGetProperty("serveur", out JsonElement s))
-						(_adresse, _port) = (s.GetProperty("adresse").GetString() ?? "", s.GetProperty("port").GetInt32());
+						(Officielle, _portOfficiel) = (_adresse, _port) = (s.GetProperty("adresse").GetString() ?? "", s.GetProperty("port").GetInt32());
 				}
 			}
 			catch (Exception e) { Foueville.Moi.Logger.Warn("Adresse du serveur illisible : " + e.Message); }
@@ -176,7 +176,29 @@ namespace Foueville
 
 		private static string Nettoyer(string s) => Regex.Replace(s ?? "", @"[^\p{L}\p{N} _\-]", "").Trim() is { } t && t.Length > 20 ? t[..20] : Regex.Replace(s ?? "", @"[^\p{L}\p{N} _\-]", "").Trim();
 
-		private static PlayerFileData Fiche() => Main.PlayerList.FirstOrDefault(p => string.Equals(p.Name, _pseudo, StringComparison.OrdinalIgnoreCase));
+		// L'adresse donnée par le launcher : c'est là, et seulement là, que vivent les persos de Foueville.
+		public static string Officielle { get; private set; } = "";
+		private static int _portOfficiel;
+		public static bool ChezNous => Officielle != "" && Main.getIP == Officielle && Netplay.ListenPort == _portOfficiel;
+		public static void Refuser(string raison) => _erreur = raison;
+
+		// Deux persos par pseudo : celui du serveur et celui du solo, qui ne se mélangent jamais.
+		private static bool EnSolo(string action) => Officielle != "" && (action == "solo" || action == "rejoindre" && (_adresse != Officielle || _port != _portOfficiel));
+		private static PlayerFileData Fiche(bool solo, string nom = null) => Main.PlayerList.FirstOrDefault(p => string.Equals(p.Name, nom ?? _pseudo, StringComparison.OrdinalIgnoreCase) && (Officielle == "" || Verrou.EstSolo(p.Player) == solo));
+
+		// La même tête que l'autre perso, mais les poches vides.
+		private static PlayerFileData Jumeau(Player d, bool solo)
+		{
+			var j = new Player { name = d.name, difficulty = 0, hair = d.hair, hairColor = d.hairColor, skinColor = d.skinColor, eyeColor = d.eyeColor, shirtColor = d.shirtColor, underShirtColor = d.underShirtColor, pantsColor = d.pantsColor, shoeColor = d.shoeColor, skinVariant = d.skinVariant };
+			return Creer(j, solo);
+		}
+
+		private static PlayerFileData Creer(Player j, bool solo)
+		{
+			j.GetModPlayer<Verrou>().Solo = solo && Officielle != "";
+			Jeu.Methode(typeof(UICharacterCreation), "SetupPlayerStatsAndInventoryBasedOnDifficulty").Invoke(new UICharacterCreation(j), null);
+			return PlayerFileData.CreateAndSave(j);
+		}
 
 		// « rejoindre » ou « solo ». S'il manque quelque chose (personnage, adresse), on le demande puis on continue tout seul.
 		private static void Aller(string action)
@@ -185,7 +207,14 @@ namespace Foueville
 			_ensuite = action;
 			Main.LoadPlayers();
 			Main.LoadWorlds();
-			_fiche = Fiche();
+			bool solo = EnSolo(action);
+			_fiche = Fiche(solo);
+			if (_pseudo != "" && _fiche == null && Fiche(!solo) is { } autre)
+			{
+				Jumeau(autre.Player, solo);
+				Main.LoadPlayers();
+				_fiche = Fiche(solo);
+			}
 			if (_pseudo == "" || _fiche == null)
 			{
 				OuvrirPerso();
@@ -478,7 +507,8 @@ namespace Foueville
 		private static void OuvrirPerso()
 		{
 			Main.LoadPlayers();
-			_fiche = Fiche();
+			_soloPerso = EnSolo(_ensuite);
+			_fiche = Fiche(_soloPerso) ?? (_ensuite == "" ? Fiche(true) : null);
 			_champ = _pseudo;
 			if (_fiche != null)
 				_modele = _fiche.Player;
@@ -573,12 +603,11 @@ namespace Foueville
 			if (!existe)
 			{
 				string nom = Nettoyer(_champ);
-				_mauvais = nom.Length < 2 ? "Il faut au moins 2 lettres." : Main.PlayerList.Any(q => string.Equals(q.Name, nom, StringComparison.OrdinalIgnoreCase)) ? "Ce pseudo existe déjà ici." : "";
+				_mauvais = nom.Length < 2 ? "Il faut au moins 2 lettres." : Fiche(_soloPerso, nom) != null ? "Ce pseudo existe déjà ici." : "";
 				if (_mauvais != "")
 					return;
 				_modele.name = _pseudo = nom;
-				Jeu.Methode(typeof(UICharacterCreation), "SetupPlayerStatsAndInventoryBasedOnDifficulty").Invoke(new UICharacterCreation(_modele), null);
-				_fiche = PlayerFileData.CreateAndSave(_modele);
+				_fiche = Creer(_modele, _soloPerso);
 			}
 			else
 				Player.SavePlayer(_fiche, true);
@@ -606,6 +635,7 @@ namespace Foueville
 		}
 
 		private static int _actif;
+		private static bool _soloPerso;
 
 		// Importer un skin : depuis un pseudo Minecraft, ou une image du PC.
 		private static bool OngletSkin(SpriteBatch sb, int x, int l, int y, bool existe)
