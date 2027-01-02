@@ -61,7 +61,7 @@
   ],
   "launcher": {
     "version": "1.4.0",
-    "url": "https://raw.githubusercontent.com/mprimestaff/foueville/main/MiniCorpLauncher.exe",
+    "url": "https://raw.githubusercontent.com/mprimestaff/foueville/49dc1afb2c0665519861dd4b7b07344fd9f08007/MiniCorpLauncher.exe",
     "sha256": "37ba9218e1ff1bdc380b65ddedeeec872982224b4f1350d8c63a83d41879a45e"
   },
   "trailer": {
