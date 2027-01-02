@@ -136,6 +136,11 @@ Configs: {
 			Label: Plein Ecran
 			Tooltip: ""
 		}
+
+		PatronBavard: {
+			Label: Patron Bavard
+			Tooltip: ""
+		}
 	}
 }
 
@@ -249,4 +254,69 @@ Sceaux: {
 		Se fabrique dès que ce boss a été battu.
 		'''
 	Battu: Boss déjà battu
+}
+
+Patron: {
+	Agrafeuse: Agrafeuse lourde
+	AgrafeuseAide:
+		'''
+		Une chance sur deux de ne pas consommer de munition
+		« Tout doit être agrafé avant midi. »
+		'''
+	BadgeMiniCorp: Badge MiniCorp
+	BadgeMiniCorpAide:
+		'''
+		+12 % de dégâts
+		+2 créatures invoquées
+		+8 % de vitesse de déplacement
+		« Accès à tous les étages. »
+		'''
+	CanneDuPatron: Canne du Patron
+	CanneDuPatronAide:
+		'''
+		Lance une onde qui revient frapper sa cible
+		« On se voit dans mon bureau. »
+		'''
+	ChapeauDePaille: Chapeau de paille du Patron
+	ChapeauDePailleAide: Il est à toi, maintenant.
+	Contrat: Contrat d'embauche
+	ContratAide:
+		'''
+		Clic : appelle le Grand Patron
+		Se fabrique après la défaite du Seigneur de la Lune
+		« Lisez bien les petites lignes. »
+		'''
+	Tampon: Tampon « Refusé »
+	TamponAide:
+		'''
+		Tamponne les ennemis à distance
+		« Votre demande a bien été étudiée. »
+		'''
+	Nom: Le Grand Patron
+	Stagiaire: Stagiaire
+	Apres: Seigneur de la Lune battu
+	MiniCoin: MiniCoin
+	MiniCoinAide:
+		'''
+		Se dépense chez le Grand Patron (menu P)
+		« Ne mordez pas dedans. »
+		'''
+	PartsSociales: Parts sociales de MiniCorp
+	PartsSocialesAide:
+		'''
+		+15 % de dégâts et +10 % de chances de coup critique
+		+40 points de vie
+		« Vous êtes propriétaire de 0,01 % de la société. »
+		'''
+	ChefDeService: Chef de service
+}
+
+Projectiles: {
+	ChapeauLance.DisplayName: Chapeau Lance
+	Dossier.DisplayName: Dossier
+	PixelCyan.DisplayName: Pixel Cyan
+	PixelRose.DisplayName: Pixel Rose
+	TirAgrafe.DisplayName: Tir Agrafe
+	TirChapeau.DisplayName: Tir Chapeau
+	TirTampon.DisplayName: Tir Tampon
 }

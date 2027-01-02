@@ -403,6 +403,7 @@ namespace Foueville
 				else if (etape > g.Annonce)
 				{
 					g.Annonce = etape;
+					if (etape == 4) Humeur.Dit("guerre", force: true);
 					Dire(-1, etape == 4 ? $"La guerre commence : {noms} ! Fin dans {Duree(g.Fin - Maintenant)}." : $"Guerre {noms} dans {Duree(avant)}.", Jeu.Rouge, true);
 					change = true;
 				}

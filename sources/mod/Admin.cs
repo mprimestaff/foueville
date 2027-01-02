@@ -23,7 +23,7 @@ namespace Foueville
 	// Menu admin (F4 ou /admin). Le jeu de l'admin demande, le serveur vérifie ses droits et exécute.
 	public class Admin : ModSystem
 	{
-		public enum Acte : byte { Venir, Soigner, Geler, Muet, Droits, Expulser, Bannir, Heure, Pluie, Sauver, Annonce, Boss, Nettoyer }
+		public enum Acte : byte { Venir, Soigner, Geler, Muet, Droits, Expulser, Bannir, Heure, Pluie, Sauver, Annonce, Boss, Nettoyer, Rachat, Faille }
 		private enum Onglet { Joueurs, Monde, Boss, Objets, Tenues, Moi }
 
 		public static bool Batir, Invincible;
@@ -136,6 +136,8 @@ namespace Foueville
 				case Acte.Pluie: if (nombre == 1) Main.StartRain(); else Main.StopRain(); Monde(); Dire(nombre == 1 ? "Il pleut." : "Il fait beau."); break;
 				case Acte.Sauver: if (Main.netMode == NetmodeID.Server) { WorldFile.SaveWorld(); Dire("Monde enregistré."); } else Dire("En solo, le monde s'enregistre quand tu quittes."); break;
 				case Acte.Boss: Dire(Appeler(qui, nombre) ? "Le boss arrive !" : "Il ne peut pas apparaître ici ou maintenant.", Etat.EventOuvert); break;
+				case Acte.Rachat: { string non = global::Foueville.Rachat.Lancer(); if (non != null) Dire(non, false); break; }
+				case Acte.Faille: Failles.Ouvrir(qui); break;
 				case Acte.Nettoyer: if (Main.netMode == NetmodeID.Server) Menage.Prevoir(20); else Dire("Le nettoyage ne sert que sur un serveur."); break;
 				case Acte.Annonce: if (texte.Trim() != "") Factions.Dire(-1, texte.Trim(), Jeu.Or, true); break;
 			}
@@ -144,6 +146,7 @@ namespace Foueville
 		// Le boss naît sur le serveur : tout le monde le voit et le combat, et sa défaite compte pour le village.
 		internal static bool Appeler(int qui, int id)
 		{
+			if (id == Patron.Id) return PatronScene.Convoquer(qui); // lui, on va le voir au siège
 			if (Main.netMode != NetmodeID.Server)
 				return (bool)Jeu.Methode(typeof(VoxelGame), "SummonBoss", typeof(int), typeof(Vector3?)).Invoke(Jeu.G, new object[] { id, null });
 			NetMobServer m = NetGlue.Server?.Mobs;
@@ -335,6 +338,10 @@ namespace Foueville
 			Dessin.Texte(sb, ouvert ? "Faire apparaître près de toi" : "Ouvre l'event pour les faire apparaître.", z.X, y, Jeu.Or);
 			y += 32;
 			int w = (z.Width - 20) / 3;
+			int fin = Sceaux.Tous.Length;
+			if (B(sb, z.X + fin % 3 * (w + 10), y + fin / 3 * 50, w, "Attaque du village", Rouge)) { Fenetres.Ouvrir(Fenetres.Sorte.Admin); Demander(Acte.Rachat); }
+			fin++;
+			if (B(sb, z.X + fin % 3 * (w + 10), y + fin / 3 * 50, w, "Ouvrir une faille 2D", Vert)) { Fenetres.Ouvrir(Fenetres.Sorte.Admin); Demander(Acte.Faille); }
 			for (int i = 0; i < Sceaux.Tous.Length; i++)
 				if (B(sb, z.X + i % 3 * (w + 10), y + i / 3 * 50, w, Sceaux.Tous[i].Nom, ouvert ? Bleu : new Color(36, 42, 74)) && ouvert)
 				{

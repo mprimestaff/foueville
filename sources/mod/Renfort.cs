@@ -15,7 +15,7 @@ namespace Foueville
 	// Les boss s'adaptent au groupe : seul, ils sont un peu plus durs que d'origine ; à dix, c'est un combat de dix.
 	public class Renfort : ModSystem
 	{
-		private static readonly HashSet<int> Corps = new()
+		internal static readonly HashSet<int> Corps = new()
 		{
 			4, 13, 14, 15, 35, 36, 50, 113, 114, 125, 126, 127, 128, 129, 130, 131, 134, 135, 136, 222, 245, 246, 247, 248, 249, 262, 263, 264, 266, 267, 370, 396, 397, 398, 439, 636, 657, 668
 		};
@@ -57,7 +57,7 @@ namespace Foueville
 		{
 			if (!Corps.Contains(k.Id)) return k;
 			if (!_base.TryGetValue(k.Id, out var b)) _base[k.Id] = b = (k.Life, k.Damage, k.ShotDamage);
-			(k.Life, k.Damage, k.ShotDamage) = ((int)Math.Min(20000000, b.vie * (double)Vie(Joueurs)), (int)(b.degats * Force(Joueurs)), (int)(b.tir * Force(Joueurs)));
+			(k.Life, k.Damage, k.ShotDamage) = ((int)Math.Min(20000000, b.vie * (double)Vie(Joueurs) * (k.Id == Patron.Id && Etat.PatronBattu ? 1.4 : 1.0)), (int)(b.degats * Force(Joueurs)), (int)(b.tir * Force(Joueurs)));
 			return k;
 		}
 	}

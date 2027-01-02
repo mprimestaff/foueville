@@ -23,16 +23,21 @@ namespace Foueville
 
 		public static void Vider()
 		{
+			Humeur.Vider(); Ascenseurs.Vider(); Meubles.Vider(); Armes.Vider(); Failles.Vider();
 			Array.Clear(_fumee); Array.Clear(_oiseaux); _toits.Clear();
 			_cheminee = _guirlande = _allumee = _attache = _mat = null;
 			foreach (Oiseau o in _vols) o.Pret = false;
 		}
 
-		private static object Corps(List<Grappins.Quad> f, float taille, params Color[] teintes)
+		internal static Action<object, List<Grappins.Quad>, Color[]> Temoin; // le banc d'essai note les modèles fabriqués
+		internal static object Corps(List<Grappins.Quad> f, float taille, params Color[] teintes)
 		{
+			if (Main.dedServ) return (f, teintes); // le banc dessine sans carte graphique
 			var pal = new Texture2D(Main.instance.GraphicsDevice, teintes.Length, 1);
 			pal.SetData(teintes);
-			return Grappins.Corps(f, pal, 1, 1, taille); // les teintes sont déjà données en fraction
+			object fait = Grappins.Corps(f, pal, 1, 1, taille);
+			Temoin?.Invoke(fait, f, teintes);
+			return fait; // les teintes sont déjà données en fraction
 		}
 
 		// ---- Les modèles ----

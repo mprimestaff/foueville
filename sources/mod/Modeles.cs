@@ -115,12 +115,27 @@ namespace Foueville
 					orig(de, pas, part, bords, force * Reglages.Moi.Grain / 100f, entier, face, use && Reglages.Moi.Grain >= 60));
 				object conf = hd.Code.GetType("Terraria3DHDReshade.GraphicsConfig") is { } gc ? typeof(ModContent).GetMethod("GetInstance").MakeGenericMethod(gc).Invoke(null, null) : null;
 				_reglagesHD = conf;
+				TexturesCalmes();
 				Foueville.Moi.Logger.Info("Textures calmes : grain à " + Reglages.Moi.Grain + " %");
 			}
 			catch (Exception e) { Foueville.Moi.Logger.Warn("Textures calmes : " + e.Message); }
 		}
 
 		private static object _reglagesHD;
+
+		// « Detailed Textures » de HD Reshade est éteint par défaut. On ne le fait qu'une fois : qui le rallume ensuite le garde.
+		private static void TexturesCalmes()
+		{
+			try
+			{
+				string fait = System.IO.Path.Combine(Main.SavePath, "Foueville", "textures-hd.txt");
+				if (_reglagesHD is not Terraria.ModLoader.Config.ModConfig c || System.IO.File.Exists(fait) || c.GetType().GetField("DetailedTextures") is not { } d) return;
+				if (d.GetValue(c) is true) { d.SetValue(c, false); c.SaveChanges(); }
+				System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(fait));
+				System.IO.File.WriteAllText(fait, "Detailed Textures éteint par défaut par Foueville.");
+			}
+			catch (Exception e) { Foueville.Moi.Logger.Warn("Textures HD : " + e.Message); }
+		}
 
 		// Le grain de film et le relief accentuent le bruit à l'image : on les baisse aussi, sans toucher au fichier de réglages du joueur.
 		private static void CalmerImage()

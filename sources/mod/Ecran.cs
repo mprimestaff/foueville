@@ -43,6 +43,7 @@ namespace Foueville
 		public System.Collections.Generic.List<string> JoueursCoupes { get; set; } = new();
 		[DefaultValue(3)] [Range(0, 3)] public int Palier { get; set; } = 3;
 		[DefaultValue(true)] public bool PalierAuto { get; set; } = true;
+		[DefaultValue(true)] public bool PatronBavard { get; set; } = true;
 		[DefaultValue(true)] public bool PleinEcran { get; set; } = true;
 
 		public static Reglages Moi => ModContent.GetInstance<Reglages>();
@@ -280,7 +281,7 @@ namespace Foueville
 				return;
 			var (x, _, z) = Jeu.Bloc(Jeu.Pos);
 			Faction ici = Factions.Ici(x, z), moi = Factions.Mienne;
-			if (ici != null)
+			if (ici != null && Siege.EtageDe(Jeu.Pos) < 0)
 			{
 				bool ennemi = Factions.EnGuerre(ici, moi);
 				string t = ici == moi ? "Ton territoire" : ennemi ? $"En guerre : touche {Clavier.Touche("Foueville/MenuFactions")} pour voler" : "Territoire protégé";
@@ -311,7 +312,7 @@ namespace Foueville
 			}
 			if (!Etat.ZoneExiste)
 				return;
-			if (Etat.Protege(x, (int)MathF.Floor(Jeu.Pos.Y), z))
+			if (Etat.Contient(x, z) && Etat.Protege(x, (int)MathF.Floor(Jeu.Pos.Y), z))
 			{
 				string t = Etat.Fonde ? $"Village : {Village.Debout} maisons sur {Village.Total}" : "Zone protégée";
 				var r = new Rectangle(16, 100, (int)Dessin.Large(t, 0.85f) + 40, 66);

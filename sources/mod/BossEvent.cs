@@ -14,7 +14,7 @@ namespace Foueville
 		private delegate bool OrigRencontre(Mobs m, int sorte, Vector3 la, int second, Vector3 a);
 		private delegate Mob OrigSpawn(Mobs m, int sorte, Vector3 pieds);
 
-		private static readonly HashSet<int> Boss = new() { 4, 13, 35, 50, 113, 125, 126, 127, 134, 222, 245, 262, 266, 370, 398, 439, 636, 657, 668 };
+		internal static readonly HashSet<int> Boss = new() { 4, 13, 35, 50, 113, 125, 126, 127, 134, 222, 245, 262, 266, 370, 398, 439, 636, 657, 668 };
 		private static readonly bool[] _vus = new bool[20];
 		private static bool _pret;
 		private static uint _dernier;
@@ -28,8 +28,10 @@ namespace Foueville
 			// 3D Terraria oublie de noter la défaite du Cerfclope et de l'Impératrice.
 			Protection.Brancher(typeof(TerraVoxel.Core.VoxelGame), "MarkDefeat", (Func<Func<int, bool>, int, bool>)((orig, id) =>
 			{
+				PatronApparition.Prevoir(id, !Sceaux.Battu(id));
 				if (id == NPCID.HallowBoss) NPC.downedEmpressOfLight = true;
 				else if (id == NPCID.Deerclops) NPC.downedDeerclops = true;
+				else if (id == Patron.Id) CombatDuPatron.Vaincu();
 				else return orig(id);
 				return true;
 			}), typeof(int));

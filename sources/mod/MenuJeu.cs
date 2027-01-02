@@ -64,7 +64,7 @@ namespace Foueville
 	// Le menu des joueurs : se déplacer, voir les autres, gérer ses repères. Tout ce qui demandait une commande.
 	public class MenuJeu : ModSystem
 	{
-		private enum Onglet { Voyager, Joueurs, Reperes, Image, Voix, Aide }
+		private enum Onglet { Voyager, Joueurs, Reperes, Patron, Image, Voix, Aide }
 		private static ModKeybind _touche;
 		private static Onglet _onglet;
 		private static int _page;
@@ -94,15 +94,16 @@ namespace Foueville
 			var r = new Rectangle((Main.screenWidth - l) / 2, Math.Max(8, (Main.screenHeight - h) / 2), l, h);
 			if (r.Contains(Main.mouseX, Main.mouseY)) Main.LocalPlayer.mouseInterface = true;
 			Dessin.Panneau(sb, r);
-			string[] noms = { "Voyager", "Joueurs", "Repères", "Image", "Voix", "Aide" };
-			for (int i = 0; i < 6; i++)
-				if (B(sb, r.X + 18 + i * 121, r.Y + 14, 117, noms[i], (int)_onglet == i ? Actif : Bleu)) Aller(i);
+			string[] noms = { "Voyager", "Joueurs", "Repères", "Patron", "Image", "Voix", "Aide" };
+			for (int i = 0; i < 7; i++)
+				if (B(sb, r.X + 18 + i * 104, r.Y + 14, 100, noms[i], (int)_onglet == i ? Actif : Bleu)) { Aller(i); if (i == 3) Missions.Ouvrir(); }
 			var z = new Rectangle(r.X + 18, r.Y + 72, l - 36, h - 90);
 			switch (_onglet)
 			{
 				case Onglet.Voyager: Voyager(sb, z); break;
 				case Onglet.Joueurs: Joueurs(sb, z); break;
 				case Onglet.Reperes: Reperes(sb, z); break;
+				case Onglet.Patron: Missions.Page(sb, z); break;
 				case Onglet.Image: Image(sb, z); break;
 				case Onglet.Voix: Voix.Page(sb, z); break;
 				default: Aide(sb, z); break;

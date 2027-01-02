@@ -30,7 +30,7 @@ namespace Foueville
 
 		// Ceux qui restent à leur place : plantes accrochées, mur de chair, seigneur de la lune, rituel. D'un ver, seule la tête tourne : le corps la suit.
 		private static bool Fixe(in MobKind k, Mob b) => b.LunarAnchor || b.Head != 0 || k.Family is MobFamily.Tethered or MobFamily.Passive or MobFamily.Bird
-			|| (k.Flags & (MobFlags.Town | MobFlags.Critter | MobFlags.Peaceful)) != 0 || k.Id is 113 or 114 or 115 or 116 or 263 or 264 or 396 or 397 or 398 or 400 or 401 or 439 or 440 or 422 or 493 or 507 or 517 or 548 or 549;
+			|| (k.Flags & (MobFlags.Town | MobFlags.Critter | MobFlags.Peaceful)) != 0 || k.Id == Patron.Id || k.Id == Stagiaire.Id || k.Id == ChefDeService.Id || k.Id is 113 or 114 or 115 or 116 or 263 or 264 or 396 or 397 or 398 or 400 or 401 or 439 or 440 or 422 or 493 or 507 or 517 or 548 or 549;
 
 		private static bool Marche(MobFamily f) => f is MobFamily.Walker or MobFamily.Hopper or MobFamily.Crawler or MobFamily.KingSlime or MobFamily.Caster;
 

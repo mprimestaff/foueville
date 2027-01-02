@@ -36,6 +36,7 @@ namespace Foueville
 
 		private static void Casser(OrigCasser orig, VoxelGame g, Player j, int x, int y, int z, byte bloc, bool discret)
 		{
+			if (j == Main.LocalPlayer) { HumeurJoueur.Creuses++; Missions.Compter(Missions.Geste.Creuser); }
 			Item outil = j?.HeldItem;
 			bool large = !_dedans && !discret && Tenu && j == Main.LocalPlayer && outil != null && !outil.IsAir && outil.pick > 0 && !Blocks.Trunk[bloc];
 			int nx = 0, ny = 0, nz = 0;

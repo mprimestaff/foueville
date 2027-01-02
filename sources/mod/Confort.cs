@@ -131,6 +131,7 @@ namespace Foueville
 			try
 			{
 				if (Reglages.Moi.ReperesEcran) Reperes(sb);
+				Humeur.Ecrire(sb); Ascenseurs.Ecrire(sb); Failles.Ecrire(sb); Rachat.Ecrire(sb);
 				if ((_liste.Current || EssaiListe) && !Main.drawingPlayerChat) { Joueurs(sb); return; }
 				if (Reglages.Moi.NomVise && !Ecran.F3 && !Jeu.BossPresent) Vise(sb);
 			}
@@ -160,6 +161,7 @@ namespace Foueville
 
 		private static void Vise(SpriteBatch sb)
 		{
+			if (Rachat.Musique > 0) return; // la barre de la fontaine prend cette place
 			string nom = null, dessous = null;
 			Item icone = null;
 			if (BeteVisee(out MobKind k) is { } bete)
@@ -338,7 +340,7 @@ namespace Foueville
 	{
 		public override string Command => "aide";
 		public override string Description => "Les touches et les commandes";
-		protected override void Faire(string[] a) { MenuJeu.Aller(5); if (Fenetres.Ouverte != Fenetres.Sorte.Menu) Fenetres.Ouvrir(Fenetres.Sorte.Menu); }
+		protected override void Faire(string[] a) { MenuJeu.Aller(6); if (Fenetres.Ouverte != Fenetres.Sorte.Menu) Fenetres.Ouvrir(Fenetres.Sorte.Menu); }
 
 	}
 }

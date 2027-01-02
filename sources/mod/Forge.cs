@@ -47,7 +47,7 @@ namespace Foueville
 			for (int n = b.ReadInt32(); n > 0; n--)
 			{
 				int quoi = b.ReadByte(), numero = b.ReadInt16(), taille = b.ReadInt32();
-				_places[quoi == 12 ? (0, numero) : (Bijou + quoi, numero)] = (-(int)b.BaseStream.Position, taille, false); // négatif : dans l'autre fichier
+				_places[quoi == 12 ? (0, numero) : (Bijou + quoi, numero)] = (-(int)b.BaseStream.Position, taille, numero == 30000); // négatif : dans l'autre fichier
 				b.BaseStream.Position += taille;
 			}
 		}
@@ -57,6 +57,7 @@ namespace Foueville
 		// quoi : 0 la tête, 1 le torse, 2 les jambes.
 		public static Piece Trouver(int quoi, int numero)
 		{
+			if (quoi == 0 && numero > 0 && numero == ChapeauDePaille.Place) numero = 30000; // notre chapeau : son numéro change selon les mods
 			if (numero <= 0 || _octets == null || !_places.TryGetValue((quoi, numero), out var ou)) return null;
 			lock (_lues)
 			{

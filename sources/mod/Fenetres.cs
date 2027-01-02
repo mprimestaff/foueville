@@ -54,7 +54,7 @@ namespace Foueville
 			Protection.Brancher(typeof(VoxelGame), "ReadControls", Commandes, typeof(GraphicsDevice), typeof(bool), typeof(bool), typeof(TriggersSet), typeof(float).MakeByRefType(), typeof(float).MakeByRefType(), typeof(bool).MakeByRefType(), typeof(bool).MakeByRefType());
 			Protection.Brancher(typeof(VoxelGame), "Interact", (Action<OrigInteract, VoxelGame, bool, bool, bool, float, bool>)((orig, j, a, b, c, dt, e) =>
 			{
-				bool non = Ouverte != Sorte.Rien || Cinema.EnCours;
+				bool non = Ouverte != Sorte.Rien || Cinema.EnCours || Failles.Dedans;
 				orig(j, a && !non, b && !non, c && !non, dt, e && !non);
 			}), typeof(bool), typeof(bool), typeof(bool), typeof(float), typeof(bool));
 		}

@@ -13,7 +13,7 @@ namespace Foueville
 	public class Etat : ModSystem
 	{
 		public static int X, Z, Sol, Rayon;
-		public static bool Fonde, EventOuvert, BossVerrouilles;
+		public static bool Fonde, EventOuvert, BossVerrouilles, PatronBattu;
 		public static readonly List<string> Batis = new();
 
 		public static bool ZoneExiste => Rayon > 0;
@@ -21,7 +21,7 @@ namespace Foueville
 
 		// Le village est protégé, pas la mine en dessous : on peut creuser à partir de quelques blocs sous le sol.
 		public const int Dessous = 4;
-		public static bool Protege(int x, int y, int z) => Contient(x, z) && y > Sol - Dessous;
+		public static bool Protege(int x, int y, int z) => Contient(x, z) && y > Sol - Dessous || Siege.Contient(x, y, z);
 
 		// Les réglages du monde sont réservés à celui qui héberge.
 		public static bool Chef => Main.netMode == NetmodeID.SinglePlayer || Main.dedServ || Main.countsAsHostForGameplay[Main.myPlayer];
@@ -29,23 +29,25 @@ namespace Foueville
 		public override void ClearWorld()
 		{
 			X = Z = Sol = Rayon = 0;
-			Fonde = EventOuvert = BossVerrouilles = false;
+			Fonde = EventOuvert = BossVerrouilles = PatronBattu = false;
 			Batis.Clear();
 		}
 
 		public override void SaveWorldData(TagCompound t)
 		{
-			if (!ZoneExiste && !BossVerrouilles)
+			if (!ZoneExiste && !BossVerrouilles && !PatronBattu)
 				return;
 			t["zone"] = new[] { X, Z, Sol, Rayon };
 			t["fonde"] = Fonde;
 			t["event"] = EventOuvert;
 			t["verrou"] = BossVerrouilles;
+			t["patron"] = PatronBattu;
 			t["batis"] = Batis.ToList();
 		}
 
 		public override void LoadWorldData(TagCompound t)
 		{
+			PatronBattu = t.GetBool("patron");
 			if (!t.TryGet("zone", out int[] z) || z.Length != 4)
 				return;
 			(X, Z, Sol, Rayon) = (z[0], z[1], z[2], z[3]);
@@ -61,7 +63,7 @@ namespace Foueville
 		private static void Ecrire(BinaryWriter w)
 		{
 			w.Write(X); w.Write(Z); w.Write(Sol); w.Write(Rayon);
-			w.Write(Fonde); w.Write(EventOuvert); w.Write(BossVerrouilles);
+			w.Write(Fonde); w.Write(EventOuvert); w.Write(BossVerrouilles); w.Write(PatronBattu);
 			w.Write((byte)Batis.Count);
 			foreach (string b in Batis)
 				w.Write(b);
@@ -70,7 +72,7 @@ namespace Foueville
 		private static void LireDe(BinaryReader r)
 		{
 			X = r.ReadInt32(); Z = r.ReadInt32(); Sol = r.ReadInt32(); Rayon = r.ReadInt32();
-			Fonde = r.ReadBoolean(); EventOuvert = r.ReadBoolean(); BossVerrouilles = r.ReadBoolean();
+			Fonde = r.ReadBoolean(); EventOuvert = r.ReadBoolean(); BossVerrouilles = r.ReadBoolean(); PatronBattu = r.ReadBoolean();
 			Batis.Clear();
 			for (int n = r.ReadByte(); n > 0; n--)
 				Batis.Add(r.ReadString());

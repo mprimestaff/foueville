@@ -42,7 +42,7 @@ namespace Foueville
 		public static int Total => Maisons.Length;
 		public static int Debout => Maisons.Count(m => Etat.Batis.Contains(m.Etape));
 
-		public override void ClearWorld() { _travaux.Clear(); _dus.Clear(); (Batisseur, _depuis, _tour, _attendu) = (-1, 0, 0, false); _tente = false; }
+		public override void ClearWorld() { _travaux.Clear(); _dus.Clear(); (Batisseur, _depuis, _tour, _attendu) = (-1, 0, 0, false); _tente = _siege = false; }
 
 		// ---- Maisons gagnées mais pas encore construites : on attend que le village soit chargé.
 		// Un serveur dédié n'a pas le terrain sous la main : il confie le chantier à un joueur qui se trouve près du village.
@@ -157,6 +157,12 @@ namespace Foueville
 					if (Math.Abs(Jeu.Pos.X - Etat.X) < 7 && Math.Abs(Jeu.Pos.Z - Etat.Z) < 7 && Jeu.Pos.Y < Etat.Sol + 12) Jeu.AllerAuSpawn(); // pas coincé dans la pierre
 				}));
 			}
+			if (Main.dedServ && Siege.Voulu && !_siege && !Main.player.Any(p => p.active)) // personne n'est là : elle sera debout à leur arrivée
+			{
+				_siege = true;
+				try { Foueville.Moi.Logger.Info("Siège : " + SiegeServeur()); } catch (Exception e) { Foueville.Moi.Logger.Error("Siège : " + e); }
+			}
+			Tour.Avancer();
 			Suivre();
 			if (_travaux.Count == 0 || !Jeu.Pret)
 				return;
@@ -186,17 +192,51 @@ namespace Foueville
 			}
 		}
 
+		private static bool _siege;
+
+		internal static bool SiegeCharge()
+		{
+			for (int dx = -48; dx <= 48; dx += 16)
+				for (int dz = -48; dz <= 48; dz += 16)
+					if (!Jeu.G.World.IsLoaded(Siege.X + dx, Siege.Z + dz)) return false;
+			return true;
+		}
+
+		// La tour est bâtie au démarrage du serveur, avant l'arrivée du premier joueur.
+		private static string SiegeServeur()
+		{
+			var coeur = Coeur();
+			VoxelWorld la = coeur?.World;
+			if (la?.Store == null) return "monde non enregistré";
+			var chrono = Stopwatch.StartNew();
+			VoxelWorld w = Ouvrir(la, Siege.X, Siege.Sol, Siege.Z);
+			if (w == null) return "terrain trop long à charger";
+			_serveur = w;
+			Protection.Chantier = true;
+			try
+			{
+				w.BeginEdits();
+				for (var t = Siege.Batir(w, Bloc); t.MoveNext();) { }
+				w.EndEdits();
+				w.Save(true);
+				coeur.Keep(true);
+				Etat.Batis.Add(Siege.Etape);
+			}
+			finally { Protection.Chantier = false; _serveur = null; }
+			return $"construit en {Siege.X},{Siege.Sol},{Siege.Z} en {chrono.Elapsed.TotalSeconds:0.0} s";
+		}
+
 		private static VoxelWorld _serveur;
 		private static VoxelWorld Terrain3D => _serveur ?? Jeu.G.World;
 
 		// 3D Terraria n'ouvre son monde qu'à l'arrivée du premier joueur : on l'ouvre un peu plus tôt.
-		private static NetServerCore Coeur()
+		internal static NetServerCore Coeur()
 		{
 			if (TerraVoxel.Net.Game.NetGlue.Server == null) typeof(TerraVoxel.Net.Game.NetGlue).GetMethod("StartServer", Jeu.Tout).Invoke(null, null);
 			return TerraVoxel.Net.Game.NetGlue.Server;
 		}
 
-		private static VoxelWorld Ouvrir(VoxelWorld la, int x, int sol, int z)
+		internal static VoxelWorld Ouvrir(VoxelWorld la, int x, int sol, int z)
 		{
 			TerrainGenerator g = la.Generator;
 			var w = new VoxelWorld(la.Seed, 7, la.Store, g.HillsideCaves, g.CrimsonJaws, g.SurfaceCaves, g.SparsePalms, g.BrokenHills, g.Groves, g.TreeStands, true, g.Relics, (int)(typeof(TerrainGenerator).GetProperty("LandKind", Jeu.Tout)?.GetValue(g) ?? typeof(TerrainGenerator).GetField("LandKind", Jeu.Tout)?.GetValue(g) ?? 8));
@@ -383,7 +423,7 @@ namespace Foueville
 			yield break;
 		}
 
-		private static byte Bloc(int objet)
+		internal static byte Bloc(int objet)
 		{
 			Item i = ContentSamples.ItemsByType[objet];
 			return BlockItems.BlockFor(i);

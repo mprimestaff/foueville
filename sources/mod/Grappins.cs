@@ -47,6 +47,7 @@ namespace Foueville
 					try { Golf.Peindre(w, oeil, (c, p, ou) => Toupies._dessiner.Invoke(soi, new[] { c, 0, p, Toupies._lumiere.Invoke(soi, new object[] { w, ShotMove.Yoyo, ou, diffuse, 0 }), (object)1f }));
 						Fontaine.Peindre(w, oeil, (c, p, ou) => Toupies._dessiner.Invoke(soi, new[] { c, 0, p, Toupies._lumiere.Invoke(soi, new object[] { w, ShotMove.Yoyo, ou, diffuse, 0 }), (object)1f }));
 						Vie.Peindre(w, oeil, (c, p, ou) => Toupies._dessiner.Invoke(soi, new[] { c, 0, p, Toupies._lumiere.Invoke(soi, new object[] { w, ShotMove.Yoyo, ou, diffuse, 0 }), (object)1f }), (c, p) => Toupies._dessiner.Invoke(soi, new[] { c, 0, p, (object)Vector3.One, (object)1f }));
+						PatronDessin.Peindre(oeil, (c, i, p, l) => Toupies._dessiner.Invoke(soi, new[] { c, i, p, l, (object)1f }));
 						CerfsVolants.Peindre(w, oeil, (c, p, ou) => Toupies._dessiner.Invoke(soi, new[] { c, 0, p, Toupies._lumiere.Invoke(soi, new object[] { w, ShotMove.Yoyo, ou, diffuse, 0 }), (object)1f })); }
 					catch (Exception e) { if (!_panneJeux) Foueville.Moi.Logger.Warn("Golf ou cerf-volant : " + e); _panneJeux = true; }
 				if (_tendus.Count > 0 && Toupies._dessiner != null)

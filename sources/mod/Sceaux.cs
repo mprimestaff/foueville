@@ -16,7 +16,8 @@ namespace Foueville
 	{
 		public record Boss(string Nom, int Id, int Image, Func<bool> Battu, int Atelier, params (int objet, int nb)[] Prix);
 
-		public static readonly Boss[] Tous =
+		internal static bool SansLune; // copie de test : pas besoin d'avoir fini le jeu pour l'essayer
+		public static Boss[] Tous =
 		{
 			new("Roi Slime", 50, ItemID.KingSlimeTrophy, () => NPC.downedSlimeKing, TileID.WorkBenches, (ItemID.Gel, 40)),
 			new("Œil de Cthulhu", 4, ItemID.EyeofCthulhuTrophy, () => NPC.downedBoss1, TileID.WorkBenches, (ItemID.Lens, 6)),
@@ -45,12 +46,27 @@ namespace Foueville
 			return false;
 		}
 
-		public override void Load() { foreach (Boss b in Tous) Mod.AddContent(new Sceau(b)); }
+		public override void Load()
+		{
+			// Notre propre boss : son numéro dépend des mods installés, on ne le connaît qu'ici.
+			var patron = new Patron(); Mod.AddContent(patron); Patron.Id = patron.Type;
+			var petit = new Stagiaire(); Mod.AddContent(petit); Stagiaire.Id = petit.Type;
+			var chef = new ChefDeService(); Mod.AddContent(chef); ChefDeService.Id = chef.Type;
+			Renfort.Corps.Add(Patron.Id);
+			BossEvent.Boss.Add(Patron.Id);
+			Tous = Tous.Append(new Boss("Le Grand Patron", Patron.Id, 0, () => Etat.PatronBattu, TileID.LunarCraftingStation, (ItemID.LunarBar, 4), (ItemID.FragmentSolar, 2), (ItemID.FragmentVortex, 2), (ItemID.FragmentNebula, 2), (ItemID.FragmentStardust, 2))).ToArray();
+			foreach (Boss b in Tous) Mod.AddContent(new Sceau(b));
+		}
+
+		// Le Grand Patron ne se déplace pas tant que le Seigneur de la Lune est là.
+		private static string TropTot(Boss b) => b.Id != Patron.Id ? !b.Battu() ? "il faut d'abord le battre pendant un event." : null
+			: !NPC.downedMoonlord && !SansLune ? "il ne vient qu'après la défaite du Seigneur de la Lune." : !b.Battu() && BossEvent.Ferme ? "la première fois, il faut un event ouvert." : null;
 
 		// Pourquoi ce boss ne peut pas venir ici, ou null si tout va bien.
 		public static string Refus(int id, VoxelWorld w, Vector3 p)
 		{
-			if (Etat.Contient((int)p.X, (int)p.Z) && id != 113) return "pas dans le village.";
+			if (Etat.Contient((int)p.X, (int)p.Z) && id != 113 && id != Patron.Id) return "pas dans le village.";
+			if (id == Patron.Id && !NPC.downedMoonlord && !SansLune) return "il ne vient qu'après la défaite du Seigneur de la Lune.";
 			if (Main.dayTime && id is 4 or 35 or 125 or 127 or 134 or 636 && Main.dayTime) return "il ne vient que la nuit.";
 			if (id == 113 && p.Y > -640f) return "il faut être en enfer.";
 			var (terres, ou) = id switch { 13 => (new byte[] { 4, 5 }, "la corruption"), 266 => (new byte[] { 5 }, "le carmin"), 222 or 262 => (new byte[] { 3 }, "la jungle"), _ => (null, "") };
@@ -61,7 +77,7 @@ namespace Foueville
 
 		public static void Utiliser(Boss b, Item objet)
 		{
-			string non = !b.Battu() ? "il faut d'abord le battre pendant un event." : Refus(b.Id, Jeu.G.World, Jeu.Pos) ?? (Jeu.G.Mobs.BossAbout != 0 ? "un boss est déjà là." : null);
+			string non = TropTot(b) ?? Refus(b.Id, Jeu.G.World, Jeu.Pos) ?? (Jeu.G.Mobs.BossAbout != 0 ? "un boss est déjà là." : null);
 			if (non != null) { Jeu.Dire($"{b.Nom} : {non}", Jeu.Rouge); return; }
 			if (Main.netMode == NetmodeID.MultiplayerClient)
 			{
@@ -87,12 +103,12 @@ namespace Foueville
 			int id = r.ReadInt32();
 			if (Main.netMode == NetmodeID.MultiplayerClient) { Prendre(id); return; }
 			Boss b = Array.Find(Tous, x => x.Id == id);
-			if (b == null || !b.Battu()) return;
+			if (b == null || TropTot(b) != null) return;
 			if (!Admin.Appeler(de, id)) { Factions.Dire(de, $"{b.Nom} ne peut pas apparaître ici ou maintenant.", Jeu.Rouge); return; }
 			ModPacket m = Foueville.Moi.GetPacket();
 			m.Write((byte)14); m.Write(id);
 			m.Send(de);
-			Factions.Dire(-1, $"{Main.player[de].name} a appelé {b.Nom} !", Jeu.Or);
+			if (id != Patron.Id) Factions.Dire(-1, $"{Main.player[de].name} a appelé {b.Nom} !", Jeu.Or);
 		}
 	}
 
@@ -102,10 +118,11 @@ namespace Foueville
 		public Sceaux.Boss Le;
 		public Sceau(Sceaux.Boss b) => Le = b;
 		protected override bool CloneNewInstances => true;
-		public override string Name => "Sceau" + Le.Id;
-		public override string Texture => "Terraria/Images/Item_" + Le.Image;
-		public override LocalizedText DisplayName => Language.GetOrRegister("Mods.Foueville.Sceaux.Nom" + Le.Id, () => "Sceau : " + Le.Nom);
-		public override LocalizedText Tooltip => Language.GetOrRegister("Mods.Foueville.Sceaux.Aide" + Le.Id, () => "Clic : appelle " + Le.Nom + "\nSe fabrique dès que ce boss a été battu.");
+		private bool Contrat => Le.Id == Patron.Id;
+		public override string Name => Contrat ? "ContratDuPatron" : "Sceau" + Le.Id;
+		public override string Texture => Contrat ? "Foueville/Images/Contrat" : "Terraria/Images/Item_" + Le.Image;
+		public override LocalizedText DisplayName => Contrat ? Language.GetOrRegister("Mods.Foueville.Patron.Contrat", () => "Contrat d'embauche") : Language.GetOrRegister("Mods.Foueville.Sceaux.Nom" + Le.Id, () => "Sceau : " + Le.Nom);
+		public override LocalizedText Tooltip => Contrat ? Language.GetOrRegister("Mods.Foueville.Patron.ContratAide", () => "Clic : appelle le Grand Patron\nSe fabrique après la défaite du Seigneur de la Lune\n« Lisez bien les petites lignes. »") : Language.GetOrRegister("Mods.Foueville.Sceaux.Aide" + Le.Id, () => "Clic : appelle " + Le.Nom + "\nSe fabrique dès que ce boss a été battu.");
 
 		public override void SetDefaults()
 		{
@@ -118,7 +135,8 @@ namespace Foueville
 			foreach (var (o, n) in Le.Prix)
 				if (o == ItemID.IronBar) r.AddRecipeGroup(RecipeGroupID.IronBar, n); else r.AddIngredient(o, n);
 			r.AddTile(Le.Atelier);
-			r.AddCondition(Language.GetOrRegister("Mods.Foueville.Sceaux.Battu", () => "Boss déjà battu"), () => Le.Battu());
+			if (Contrat) r.AddCondition(Language.GetOrRegister("Mods.Foueville.Patron.Apres", () => "Seigneur de la Lune battu"), () => NPC.downedMoonlord);
+			else r.AddCondition(Language.GetOrRegister("Mods.Foueville.Sceaux.Battu", () => "Boss déjà battu"), () => Le.Battu());
 			r.Register();
 		}
 	}

@@ -85,18 +85,7 @@ namespace Foueville
 		{
 			if (Main.dedServ)
 				return;
-			_fichier = Mod.GetFileBytes("Modeles/betes.bin");
-			using (var r = new BinaryReader(new MemoryStream(_fichier)))
-			{
-				int n = r.ReadInt32(), debut = 4 + n * 13;
-				for (int i = 0; i < n; i++)
-				{
-					char s = (char)r.ReadByte();
-					int id = r.ReadInt32(), pos = r.ReadInt32();
-					r.ReadInt32();
-					_ou[(s, id)] = debut + pos;
-				}
-			}
+			Indexer(Mod);
 			_corps = typeof(EntityRenderer).GetNestedType("BodyModel", BindingFlags.NonPublic);
 			Protection.Brancher(typeof(EntityRenderer), "Draw", (HookDessin)Dessin, typeof(Mobs), typeof(Shots), typeof(PlayerBody.Pose), typeof(VoxelWorld), typeof(Vector3), typeof(Vector3), typeof(Matrix), typeof(Matrix), typeof(Vector3), typeof(Vector3), typeof(float), typeof(float));
 			Protection.Brancher(typeof(EntityRenderer), "BlockOf", (HookBloc)Bloc, typeof(NPC), typeof(MobKind).MakeByRefType(), typeof(bool), typeof(bool));
@@ -109,9 +98,25 @@ namespace Foueville
 			Protection.Brancher(typeof(VoxelGame), "PutMateRide", (Action<OrigPoser, VoxelGame, Player, object, PlayerBody.Pose, bool, float>)MontureDe, typeof(Player), typeof(VoxelGame).GetNestedType("NetBody", BindingFlags.NonPublic), typeof(PlayerBody.Pose), typeof(bool), typeof(float));
 		}
 
+		private static void Indexer(Mod mod)
+		{
+			_fichier = mod.GetFileBytes("Modeles/betes.bin");
+			using (var r = new BinaryReader(new MemoryStream(_fichier)))
+			{
+				int n = r.ReadInt32(), debut = 4 + n * 13;
+				for (int i = 0; i < n; i++)
+				{
+					char s = (char)r.ReadByte();
+					int id = r.ReadInt32(), pos = r.ReadInt32();
+					r.ReadInt32();
+					_ou[(s, id)] = debut + pos;
+				}
+			}
+		}
+
 		public override void Unload()
 		{
-			_ou.Clear(); _lus.Clear(); Table.Clear(); _fichier = null;
+			_ou.Clear(); _lus.Clear(); _pretes.Clear(); Table.Clear(); _fichier = null;
 		}
 
 		private static Modele Trouver(char sorte, int id)
@@ -538,13 +543,29 @@ namespace Foueville
 		private static readonly Dictionary<string, FieldInfo> _champs = new();
 		private static FieldInfo Champ(string n) => _champs.TryGetValue(n, out FieldInfo f) ? f : _champs[n] = _corps.GetField(n, Jeu.Tout);
 
+		// Un modèle de notre fichier, prêt à dessiner : pour ce qui a ses propres gestes.
+		internal class Sculpture { public object Corps; public float Echelle; public int[] Tranches, Parents; public string[] Noms; public Vector3[] Pivots; }
+		private static readonly Dictionary<int, Sculpture> _pretes = new();
+		internal static Sculpture Piece3D(int id)
+		{
+			if (Main.dedServ && _fichier == null) Indexer(Foueville.Moi);
+			if (Trouver('X', id) is not { } m) return null;
+			if (Main.dedServ) return new Sculpture { Corps = id, Echelle = m.Echelle, Tranches = Enumerable.Range(0, m.Noms.Length).ToArray(), Parents = m.Parent.Select(x => (int)x).ToArray(), Noms = m.Noms, Pivots = m.Pivot };
+			Ranger(m);
+			if (_pretes.TryGetValue(id, out Sculpture s) && s.Corps == m.Fixe) return s;
+			return _pretes[id] = new Sculpture { Corps = m.Fixe, Echelle = m.Echelle, Tranches = m.Tranches, Parents = m.Parent.Select(x => (int)x).ToArray(), Noms = m.Noms, Pivots = m.Pivot };
+		}
+
+		// Nos propres créatures ont un numéro qui change selon les mods installés.
+		private static (char, int) Cle(int type) => type == Patron.Id ? ('X', 10) : type == Stagiaire.Id ? ('X', 11) : type == ChefDeService.Id ? ('X', 13) : ('N', type);
+
 		private static object Bloc(OrigBloc orig, object soi, NPC n, in MobKind k, bool autre, bool loin)
 		{
 			object m = orig(soi, n, in k, autre, loin);
-			if (m != null && !autre && !Table.TryGetValue(m, out _) && _ou.ContainsKey(('N', n.type)))
+			if (m != null && !autre && !Table.TryGetValue(m, out _) && _ou.ContainsKey(Cle(n.type)))
 			{
 				var plan = Champ("Block").GetValue(m) as BodyPlan;
-				Table.Add(m, new Lien { M = Trouver('N', n.type), Deux = Trouver('N', -n.type), Seuil = n.type == 262 ? 4 : 3, Type = n.type, Milieu = plan != null && (plan.Middle || plan.PointsDown), Mechant = n.damage > 0 && !n.friendly });
+				Table.Add(m, new Lien { M = Trouver(Cle(n.type).Item1, Cle(n.type).Item2), Deux = Trouver('N', -n.type), Seuil = n.type == 262 ? 4 : 3, Type = n.type, Milieu = plan != null && (plan.Middle || plan.PointsDown), Mechant = n.damage > 0 && !n.friendly });
 			}
 			return m;
 		}
@@ -703,6 +724,7 @@ namespace Foueville
 			{
 				// Un boss sculpté est plein, même protégé (le jeu le rend alors à moitié transparent) ;
 				// ceux qui jouent à disparaître (Duc, Cultiste, Cerveau, Squeletron) gardent leur fondu.
+				if (l.Type == Patron.Id && Piece3D(10) is { } patron && PatronDessin.Dessiner(patron, place.Translation + _oeil, _oeil, couleur, opacite, (o, p, c, a) => orig(soi, patron.Corps, o, p, c, a))) return;
 				float vraie = opacite;
 				if (Pleins.Contains(l.Type)) opacite = l.Type is 370 or 439 or 440 or 266 or 35 ? Math.Min(1f, opacite / 0.55f) : 1f;
 				long debut = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -750,7 +772,7 @@ namespace Foueville
 						{
 							bool gel = m.Tranches[o] >= 0 && m.Noms[m.Tranches[o]] == "gel";
 							if (trainee && !gel) continue; // derrière une charge, seule la gelée laisse une traînée
-							orig(soi, m.Fixe, o, (m.Tranches[o] < 0 ? s.Tout : s.Places[m.Tranches[o]]) * place, reine && gel ? couleur * Nacre() : couleur, trainee ? vraie : opacite);
+							orig(soi, m.Fixe, o, (m.Tranches[o] < 0 ? s.Tout : s.Places[m.Tranches[o]]) * place, reine && gel ? couleur * Nacre() : m.Tranches[o] >= 0 && m.Noms[m.Tranches[o]].StartsWith("neon") ? Vector3.One : couleur, trainee ? vraie : opacite);
 						}
 						return;
 					}

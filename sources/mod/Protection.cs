@@ -85,7 +85,7 @@ namespace Foueville
 				if (i >= m.Count)
 					continue;
 				Mob q = m[i];
-				if ((m.KindAt(q.Kind).Flags & (MobFlags.Town | MobFlags.Critter | MobFlags.Boss)) == 0 && Etat.Protege((int)MathF.Floor(q.Position.X), (int)MathF.Floor(q.Position.Y), (int)MathF.Floor(q.Position.Z)) && !Envahisseur(m.KindAt(q.Kind).Id))
+				if ((m.KindAt(q.Kind).Flags & (MobFlags.Town | MobFlags.Critter | MobFlags.Boss)) == 0 && !Ascenseurs.EstA(q) && !Rachat.EstA(q) && Etat.Protege((int)MathF.Floor(q.Position.X), (int)MathF.Floor(q.Position.Y), (int)MathF.Floor(q.Position.Z)) && !Envahisseur(m.KindAt(q.Kind).Id))
 				{
 					m.Remove(q.Serial);
 					Chasses++;
